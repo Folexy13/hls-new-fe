@@ -271,7 +271,7 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 
   // The researcher app is a self-contained UI (ported from `hls-researcher-app`).
   // Keep it unguarded and render it without the global layout chrome.
-  if (location.pathname.startsWith('/researcher')) {
+  if (location.pathname.startsWith('/researcher') || location.pathname.startsWith('/admin')) {
     return <>{children}</>;
   }
 

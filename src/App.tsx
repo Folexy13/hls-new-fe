@@ -2,7 +2,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 
@@ -19,6 +19,7 @@ import QuizPage from "./pages/benfek/QuizPage";
 import AuthPage from "./pages/AuthPage";
 import SupportPage from "./pages/benfek/SupportPage";
 import InvoicePage from "./pages/benfek/InvoicePage";
+import AdminInboxPage from "./pages/admin/InboxPage";
 import Dashboard from "./pages/benfek/Dashboard";
 import CartPage from "./pages/benfek/CartPage";
 import PodcastPage from "./pages/benfek/PodcastPage";
@@ -65,17 +66,23 @@ import PrincipalSignupPage from "./pages/principal/principalSignupPage";
 import WholesalerSignupPage from "./pages/wholesaler/WholesalerSignupPage";
 
 const queryClient = new QueryClient();
+const AppToaster = () => {
+  const location = useLocation();
+  return <Sonner position={location.pathname.startsWith('/admin') ? 'top-center' : 'bottom-right'} />;
+};
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
       <Toaster />
-      <Sonner />
       <BrowserRouter>
+        <AppToaster />
         <AuthWrapper>
           <RBACProvider>
             <Layout>
               <Routes>
+                <Route path="/admin" element={<RoleBasedRoute allowedRoles={[UserRole.ADMIN]}><Navigate to="/admin/inbox" replace /></RoleBasedRoute>} />
+                <Route path="/admin/inbox" element={<RoleBasedRoute allowedRoles={[UserRole.ADMIN]}><AdminInboxPage /></RoleBasedRoute>} />
                 {/* Public routes */}
 
                 <Route path="/" element={<Homepage />} />
