@@ -36,7 +36,7 @@ const SignInPage = () => {
       const callback = queryParams.get('callback');
       const token = tokenManager.getAccessToken();
 
-      if (callback && token) {
+      if (callback && token && user.role !== 'admin') {
         window.location.href = `${callback}?token=${token}`;
         return;
       }
@@ -44,6 +44,9 @@ const SignInPage = () => {
       const role = String(user.role ?? '').toLowerCase();
       let redirectPath = '/dashboard';
       switch (role) {
+        case 'admin':
+          redirectPath = '/admin/inbox';
+          break;
         case 'benfek':
           redirectPath = '/benfek/dashboard';
           break;
@@ -92,7 +95,7 @@ const SignInPage = () => {
       // Handle external app callback after successful login
       const queryParams = new URLSearchParams(location.search);
       const callback = queryParams.get('callback');
-      if (callback) {
+      if (callback && response.user.role !== 'admin') {
         window.location.href = `${callback}?token=${response.tokens.accessToken}`;
         return;
       }
@@ -101,6 +104,9 @@ const SignInPage = () => {
       const role = String(response.user.role ?? '').toLowerCase();
       let redirectPath = '/dashboard'; // default fallback
       switch (role) {
+        case 'admin':
+          redirectPath = '/admin/inbox';
+          break;
         case 'benfek':
           redirectPath = '/benfek/dashboard';
           break;

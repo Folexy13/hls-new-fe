@@ -50,9 +50,7 @@ export const roleNavigation = {
     { name: 'Dashboard', href: '/dashboard', icon: Home },
   ],
   [UserRole.ADMIN]: [
-    { name: 'Admin Dashboard', href: '/admin', icon: Shield },
-    { name: 'Users', href: '/admin/users', icon: Users },
-    { name: 'Settings', href: '/admin/settings', icon: FileText },
+    { name: 'WhatsApp Inbox', href: '/admin/inbox', icon: Shield },
   ],
 };
 
