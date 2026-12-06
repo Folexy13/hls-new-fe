@@ -36,6 +36,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, requiredRole 
 
   // Check if user is on the root path and redirect to their role-specific homepage
   if (location.pathname === '/' && role) {
+    if (role === 'admin') return <Navigate to="/admin/inbox" replace />;
     if (role === 'principal') {
       return <Navigate to="/principal" replace />;
     } else if (role === 'wholesaler') {
