@@ -70,7 +70,7 @@ const ArticlesPage: React.FC = () => {
           likes: Number(article.likes || 0),
         })));
       } catch (error) {
-        console.error('Failed to load articles:', error);
+
         setArticles([]);
       } finally {
         setIsLoading(false);
@@ -174,7 +174,7 @@ const ArticlesPage: React.FC = () => {
       if (openArticleId === article.id) setOpenArticleId(null);
       toast.success('Article deleted');
     } catch (error) {
-      console.error(error);
+
       toast.error('Failed to delete article');
     } finally {
       setDeletingArticleId(null);

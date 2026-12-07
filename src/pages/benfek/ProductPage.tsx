@@ -66,7 +66,7 @@ const ProductPage: React.FC = () => {
         };
         setProduct(mapped);
       } catch (err) {
-        console.error(err);
+
         setError('Failed to load product.');
       } finally {
         setLoading(false);

@@ -165,6 +165,28 @@ async function authenticate(context, role = 'admin') {
       assert.equal(externalRequests, 0);
       await loginContext.close(); console.log(`PASS ${persisted ? 'persisted' : 'fresh'} admin sign-in opens inbox without forwarding credentials`);
     }
+    const failureContext = await browser.newContext(); await authenticate(failureContext);
+    let listRequests = 0;
+    await failureContext.route('**/api/v2/**', route => {
+      const pathname = new URL(route.request().url()).pathname;
+      if (pathname.endsWith('/conversations')) {
+        listRequests++;
+        return route.fulfill({ status: 503, json: { success: false,
+          message: 'WhatsApp messaging is unavailable. Set WHATSAPP_PROVIDER to meta on this backend.', error: { code: 'WHATSAPP_PROVIDER_INVALID' } } });
+      }
+      return route.fulfill({ json: { success: true, data: pathname.endsWith('/access') ? { allowed: true, storageConfigured: true } : { items: [] } } });
+    });
+    const failurePage = await failureContext.newPage(); const browserOutput = [];
+    failurePage.on('console', message => { if (message.type() === 'log') browserOutput.push(message.text()); });
+    await failurePage.clock.install(); await failurePage.goto(`${base}/admin/inbox`);
+    await failurePage.getByText(/Set WHATSAPP_PROVIDER to meta/).waitFor(); assert.equal(listRequests, 1);
+    await failurePage.clock.runFor(10000); assert.equal(listRequests, 1);
+    await failurePage.clock.runFor(21000); await failurePage.waitForTimeout(100); assert.equal(listRequests, 2);
+    await failurePage.getByRole('button', { name: 'Refresh inbox', exact: true }).click();
+    await failurePage.waitForTimeout(100); assert.equal(listRequests, 3);
+    assert.ok(!browserOutput.some(message => /Setting tokens|test-only|User logged in/.test(message)));
+    await failureContext.close(); console.log('PASS configuration failures are actionable, backed off and manually refreshable without token logging');
+
     const context = await browser.newContext(); await authenticate(context);
     await context.route('**/api/v2/**', route => route.fulfill({ status: 403, json: { success: false, message: 'Admin access required' } }));
     const page = await context.newPage(); await page.goto(`${base}/admin/inbox`); await page.getByRole('heading', { name: 'Admin inbox unavailable', exact: true }).waitFor();

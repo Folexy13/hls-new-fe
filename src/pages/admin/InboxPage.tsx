@@ -253,14 +253,19 @@ export default function InboxPage() {
   useEffect(() => { if (allowed) service.admins().then(result => setAdmins(result.items)).catch(() => toast.error('Unable to load admin assignments')); }, [allowed]);
   useEffect(() => {
     if (!allowed) return;
-    const controller = new AbortController(); setLoading(true);
-    const load = async () => { try { const result = await service.list({ q: search, status, page, assignedToId: assignee || undefined }, controller.signal);
-      if (!controller.signal.aborted) { setConversations(result.items); setHasMore(result.hasMore); setError(''); }
+    const controller = new AbortController(); let inFlight = false, failures = 0, retryAt = 0; setLoading(true);
+    const load = async () => { if (inFlight || Date.now() < retryAt) return; inFlight = true;
+      try { const result = await service.list({ q: search, status, page, assignedToId: assignee || undefined }, controller.signal);
+      if (!controller.signal.aborted) { failures = 0; retryAt = 0; setConversations(result.items); setHasMore(result.hasMore); setError(''); }
     } catch (err: any) { if (!controller.signal.aborted) {
       if (err.response?.status === 403) { setAllowed(false); setAccessError(errorText(err)); setConversations([]); setMessages([]); setConversation(null); }
-      else setError(errorText(err));
+      else {
+        failures++;
+        retryAt = Date.now() + Math.min(300000, 10000 * 2 ** Math.min(failures, 5));
+        setError(errorText(err));
+      }
     } }
-    finally { if (!controller.signal.aborted) setLoading(false); } };
+    finally { inFlight = false; if (!controller.signal.aborted) setLoading(false); } };
     load(); const timer = window.setInterval(load, 10000);
     return () => { controller.abort(); window.clearInterval(timer); };
   }, [allowed, search, status, assignee, page, revision]);

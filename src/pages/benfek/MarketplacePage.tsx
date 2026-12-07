@@ -75,7 +75,7 @@ const MarketplacePage: React.FC = () => {
           hasPrevPage: Boolean(meta?.hasPrevPage),
         });
       } catch (error) {
-        console.error(error);
+
         toast.error('Failed to load products.');
       } finally {
         setLoading(false);

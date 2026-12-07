@@ -315,7 +315,7 @@ const AddBenfekPage: React.FC = () => {
       setManualStep(0);
       setUploadedFile(null);
     } catch (error: any) {
-      console.error('Failed to create benfek:', error);
+
       const message =
         error?.response?.data?.message ||
         error?.response?.data?.error ||

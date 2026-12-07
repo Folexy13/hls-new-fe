@@ -98,7 +98,7 @@ const Homepage: React.FC = () => {
           .slice(0, 5);
         setProducts(mapped);
       } catch (error) {
-        console.error('Failed to load featured products:', error);
+
         setProducts([]);
       } finally {
         setIsLoadingProducts(false);
@@ -115,7 +115,7 @@ const Homepage: React.FC = () => {
         const articles = await contentService.getPublicArticles();
         setBlogs(articles);
       } catch (error) {
-        console.error('Failed to load public articles:', error);
+
         setBlogs([]);
       } finally {
         setIsLoadingBlogs(false);
@@ -173,7 +173,7 @@ const Homepage: React.FC = () => {
       toast.success('Code verified! Please fill out the nutrient form.');
     } catch (error: unknown) {
       toast.error('Invalid code. Please try again.');
-      console.error(error);
+
     }
   };
 
@@ -240,7 +240,7 @@ const Homepage: React.FC = () => {
       setShowSuccessModal(true);
     } catch (error: unknown) {
       toast.error('Failed to submit quiz data. Please try again.');
-      console.error(error);
+
     }
   };
 

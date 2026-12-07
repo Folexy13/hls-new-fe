@@ -106,7 +106,7 @@ export function UserProfile({ onUserVerified, benfekData }: UserProfileProps) {
             window.dispatchEvent(new Event("researcher-pack-updated"));
           }
         } catch (e) {
-          console.error("Failed to sync researcher packs from backend:", e);
+
         }
 
         toast({
@@ -127,7 +127,7 @@ export function UserProfile({ onUserVerified, benfekData }: UserProfileProps) {
         if (onUserVerified) onUserVerified(false, null);
       }
     } catch (error) {
-      console.error("Error verifying code:", error);
+
       toast({
         title: "Error",
         description: getApiErrorMessage(error, "Something went wrong while verifying the code."),

@@ -223,7 +223,7 @@ const MyProfilePage: React.FC<MyProfilePageProps> = ({ defaultTab = 'profile' })
           setBanks(response.data.data.banks);
         }
       } catch (error) {
-        console.error('Failed to load banks', error);
+
       }
     };
 
@@ -434,7 +434,7 @@ const MyProfilePage: React.FC<MyProfilePageProps> = ({ defaultTab = 'profile' })
       const data = await response.json();
       return data.secure_url || null;
     } catch (error) {
-      console.error('Failed to upload principal image:', error);
+
       toast.error('Failed to upload image');
       return null;
     } finally {

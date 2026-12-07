@@ -146,7 +146,7 @@ const WithdrawPage: React.FC = () => {
 
         setPaymentMethods(nextMethods);
       } catch (error) {
-        console.error('Failed to load principal payout details:', error);
+
         setPaymentMethods([]);
         setWithdrawals([]);
         setWalletBalance(0);
@@ -193,7 +193,7 @@ const WithdrawPage: React.FC = () => {
       setWithdrawalSuccess(true);
       setWithdrawAmount('');
     }).catch((error) => {
-      console.error('Withdrawal failed:', error);
+
       toast.error(getApiErrorMessage(error, 'Failed to submit withdrawal request'));
     }).finally(() => {
       setIsLoading(false);
@@ -271,7 +271,7 @@ const WithdrawPage: React.FC = () => {
       setWalletBalance(previousWalletBalance);
       setWithdrawableBalance(previousWithdrawableBalance);
       setUnresolvedCredits(previousCredits);
-      console.error('Failed to resolve credit:', error);
+
       toast.error('Failed to resolve credit');
     }
   };
