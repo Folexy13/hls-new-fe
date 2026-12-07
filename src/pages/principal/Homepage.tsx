@@ -149,7 +149,7 @@ const PrincipalHomepage: React.FC = () => {
 
         setRecentBenfeks(benfeksData?.benfeks || []);
       } catch (error) {
-        console.error('Failed to fetch dashboard data:', error);
+
       } finally {
         setIsLoading(false);
       }

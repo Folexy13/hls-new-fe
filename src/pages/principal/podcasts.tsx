@@ -97,7 +97,7 @@ const PodcastsPage: React.FC = () => {
           listens: Number(podcast.listens || 0),
         })));
       } catch (error) {
-        console.error('Failed to load podcasts:', error);
+
         setPodcasts([]);
       } finally {
         setIsLoading(false);
@@ -140,7 +140,7 @@ const PodcastsPage: React.FC = () => {
       await audio.play();
       setPlayingId(podcast.id);
     } catch (error) {
-      console.error(error);
+
       setPlayingId(null);
       toast.error('Unable to play this podcast audio');
     }

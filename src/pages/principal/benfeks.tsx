@@ -167,7 +167,7 @@ const BenfeksPage: React.FC = () => {
       setIsEditMode(false);
       toast.success('Benfek details updated successfully');
     } catch (error) {
-      console.error('Failed to update benfek:', error);
+
       const message = 'Failed to update benfek details';
       toast.error(message);
     } finally {
@@ -183,7 +183,7 @@ const BenfeksPage: React.FC = () => {
       const data = response.data?.data?.benfeks || [];
       setBenfeks(data);
     } catch (error) {
-      console.error('Failed to fetch benfeks:', error);
+
       const message = 'Failed to load benfeks';
       setLoadError(message);
       toast.error(message);
@@ -205,7 +205,7 @@ const BenfeksPage: React.FC = () => {
     fetchBenfeks();
   }, [fetchBenfeks, location.key, location.state]);
 
-  console.log(benfeks)
+
 
   // Handle sorting
   const handleSort = (field: string) => {

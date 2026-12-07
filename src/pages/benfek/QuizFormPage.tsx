@@ -613,7 +613,7 @@ const QuizFormPage: React.FC = () => {
       toast.success('Assessment completed successfully.');
       navigate('/benfek/dashboard');
     } catch (error) {
-      console.error(error);
+
       toast.error(getApiErrorMessage(error, 'Failed to submit quiz data. Please try again.'));
     } finally {
       setIsSubmitting(false);

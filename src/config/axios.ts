@@ -82,7 +82,7 @@ apiClient.interceptors.response.use(
         originalRequest.headers.Authorization = `Bearer ${accessToken}`;
         return apiClient(originalRequest);
       } catch (refreshError) {
-        console.error('Token refresh failed, logging out:', refreshError);
+
         tokenManager.clearTokens();
         window.location.href = '/auth/signin';
         return Promise.reject(refreshError);

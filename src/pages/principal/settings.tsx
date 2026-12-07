@@ -29,7 +29,7 @@ const SettingsPage: React.FC = () => {
     
     // Simulate API call
     setTimeout(() => {
-      console.log(formData);
+
       setIsSubmitting(false);
       setIsSuccess(true);
       

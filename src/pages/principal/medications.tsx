@@ -179,7 +179,7 @@ const MedicationsPage: React.FC = () => {
         }));
         setMedications(mappedMedications);
       } catch (error) {
-        console.error('Failed to fetch medications:', error);
+
         setMedications([]);
       } finally {
         setIsLoading(false);
@@ -330,7 +330,7 @@ const MedicationsPage: React.FC = () => {
         throw new Error(data.error?.message || 'Upload failed');
       }
     } catch (error) {
-      console.error('Failed to upload image to Cloudinary:', error);
+
       toast.error('Failed to upload image. Please try again.');
       return null;
     } finally {
@@ -461,7 +461,7 @@ const MedicationsPage: React.FC = () => {
       setIsDirty(false);
       setIsDirty(false);
     } catch (error) {
-      console.error('Failed to save medication:', error);
+
       toast.error('Failed to save medication. Please try again.');
     } finally {
       setIsSubmitting(false);
@@ -503,7 +503,7 @@ const MedicationsPage: React.FC = () => {
       setMedications(prev => prev.filter(medication => medication.id !== id));
       toast.success('Medication deleted successfully');
     } catch (error) {
-      console.error('Failed to delete medication:', error);
+
       toast.error('Failed to delete medication. Please try again.');
     }
   };

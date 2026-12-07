@@ -32,7 +32,7 @@ export const cartService = {
    */
   async getCart(): Promise<CartResponse> {
     const response = await apiClient.get<any>('/api/v2/cart');
-    console.log('Cart fetched:', response.data);
+
     const cart = response.data.data;
     return cart;
   },
@@ -44,9 +44,9 @@ export const cartService = {
   async clearCart(): Promise<void> {
     try {
       const response = await apiClient.delete('/api/v2/cart');
-      console.log('Cart cleared:', response.data);
+
     } catch (error) {
-      console.error('Error clearing cart:', error);
+
       throw error;
     }
   },
@@ -60,10 +60,10 @@ export const cartService = {
   async addItemToCart(supplementId: number, quantity: number): Promise<any> {
     try {
       const response = await apiClient.post('/api/v2/cart/items', { supplementId, quantity });
-      console.log('Item added to cart:', response.data);
+
       return response.data;
     } catch (error) {
-      console.error('Error adding item to cart:', error);
+
       throw error;
     }
   },
@@ -77,10 +77,10 @@ export const cartService = {
   async updateCartItem(id: number, quantity: number): Promise<any> {
     try {
       const response = await apiClient.put(`/api/v2/cart/items/${id}`, { quantity });
-      console.log('Cart item updated:', response.data);
+
       return response.data;
     } catch (error) {
-      console.error('Error updating cart item:', error);
+
       throw error;
     }
   },
@@ -93,9 +93,9 @@ export const cartService = {
   async removeCartItem(id: number): Promise<void> {
     try {
       const response = await apiClient.delete(`/api/v2/cart/items/${id}`);
-      console.log('Cart item removed:', response.data);
+
     } catch (error) {
-      console.error('Error removing cart item:', error);
+
       throw error;
     }
   },

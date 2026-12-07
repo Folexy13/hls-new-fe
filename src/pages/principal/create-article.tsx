@@ -57,7 +57,7 @@ const CreateArticlePage: React.FC = () => {
         setImagePreviewUrl(article?.imageUrl || '');
         setTags(article?.tags || emptyContentTags);
       } catch (error) {
-        console.error(error);
+
         toast.error('Failed to load article');
         navigate('/principal/articles');
       } finally {
@@ -131,7 +131,7 @@ const CreateArticlePage: React.FC = () => {
       }
       navigate('/principal/articles');
     } catch (error) {
-      console.error(error);
+
       toast.error(getApiErrorMessage(error, imageFile ? 'Article image upload failed. Please try again.' : 'Failed to save article.'));
     } finally {
       setIsSaving(false);

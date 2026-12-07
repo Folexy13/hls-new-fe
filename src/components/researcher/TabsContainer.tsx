@@ -257,7 +257,7 @@ export function TabsContainer() {
                 : null)
           );
         } catch (error) {
-          console.error("Failed to restore benfek data", error);
+
         }
       }
     };
