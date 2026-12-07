@@ -20,7 +20,7 @@ const AuthWrapper: React.FC<AuthWrapperProps> = ({ children }) => {
 
       // If user is already authenticated from persisted state and has tokens available, keep session.
       if (isAuthenticated && user && tokenManager.hasValidTokens()) {
-        console.log('User already authenticated from persisted state');
+
         setIsLoading(false);
         return;
       }
@@ -57,7 +57,7 @@ const AuthWrapper: React.FC<AuthWrapperProps> = ({ children }) => {
             // Optionally handle cart fetch error
           }
         } catch (error) {
-          console.error('Token refresh failed:', error);
+
           tokenManager.clearTokens();
           logout();
         }

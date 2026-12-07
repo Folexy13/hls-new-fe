@@ -33,7 +33,7 @@ const getTokenExpiryDate = (token: string): Date | null => {
 
 export const tokenManager = {
   setTokens(accessToken: string, refreshToken: string) {
-    console.log('Setting tokens:', { accessToken: accessToken.substring(0, 20) + '...', refreshToken: refreshToken.substring(0, 20) + '...' });
+
     // Use localStorage for persistence across page refreshes
     localStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
     localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);

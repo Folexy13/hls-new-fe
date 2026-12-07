@@ -75,7 +75,7 @@ const CreatePodcastPage: React.FC = () => {
       toast.success('Podcast created');
       navigate('/principal/podcasts');
     } catch (error) {
-      console.error(error);
+
       toast.error('Failed to create podcast. Please check the selected files and try again.');
     } finally {
       setIsSaving(false);

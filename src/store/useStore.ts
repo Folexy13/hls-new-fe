@@ -107,8 +107,6 @@ export const useStore = create<StoreState>()(
         set({ user: normalizeUser(user), isAuthenticated: true }),
 
       login: (user, accessToken, refreshToken) => {
-        console.log('User logged in:', user);
-        // console.log('Access Token:', accessToken);  
         tokenManager.setTokens(accessToken, refreshToken);
         set({ user: normalizeUser(user), isAuthenticated: true });
       },
@@ -118,7 +116,7 @@ export const useStore = create<StoreState>()(
         if (refreshToken) {
           // Fire and forget logout request
           import('../services/authService').then(({ authService }) => {
-            authService.logout(refreshToken).catch(console.error);
+            authService.logout(refreshToken).catch(() => undefined);
           });
         }
         tokenManager.clearTokens();
@@ -165,7 +163,7 @@ export const useStore = create<StoreState>()(
           await cartService.addItemToCart(Number(product.id), 1);
           addLocalItem();
         } catch (error) {
-          console.error('Failed to add item to cart:', error);
+
           throw error;
         }
       },
@@ -186,7 +184,7 @@ export const useStore = create<StoreState>()(
           await cartService.removeCartItem(Number(productId));
           removeLocalItem();
         } catch (error) {
-          console.error('Failed to remove item from cart:', error);
+
           throw error;
         }
       },
@@ -213,7 +211,7 @@ export const useStore = create<StoreState>()(
           await cartService.updateCartItem(Number(productId), quantity);
           updateLocalItem();
         } catch (error) {
-          console.error('Failed to update cart item quantity:', error);
+
           // Optionally, show a toast or error message here
         }
       },
@@ -228,7 +226,7 @@ export const useStore = create<StoreState>()(
           await cartService.clearCart();
           set({ cartItems: [], cartTotal: 0 });
         } catch (error) {
-          console.error('Failed to clear cart:', error);
+
         }
       },
 

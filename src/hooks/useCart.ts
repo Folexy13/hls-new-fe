@@ -30,7 +30,7 @@ export const useCart = (enabled = true): UseCartReturn => {
     } catch (err) {
       const errorMessage = getApiErrorMessage(err, 'Failed to fetch cart');
       setError(errorMessage);
-      console.error('Error fetching cart:', err);
+
     } finally {
       setLoading(false);
     }

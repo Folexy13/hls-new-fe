@@ -88,7 +88,7 @@ const BenfekHomepage: React.FC = () => {
           .slice(0, 8);
         setProducts(mapped);
       } catch (error) {
-        console.error('Failed to load featured products:', error);
+
         setProducts([]);
       } finally {
         setIsLoadingProducts(false);

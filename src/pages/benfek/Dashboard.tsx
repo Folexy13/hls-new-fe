@@ -242,7 +242,7 @@ const Dashboard = () => {
         setPackRationales(rationales);
         setPackPaymentStates(paymentStates);
       } catch (error) {
-        console.error('Failed to fetch packs:', error);
+
         setPackItems({});
         setPackRationales({});
         setPackPaymentStates({});

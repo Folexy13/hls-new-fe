@@ -174,7 +174,7 @@ export function SupplementGallery({ openAddRequest = 0 }: { openAddRequest?: num
 
       return data.secure_url as string;
     } catch (error) {
-      console.error("Failed to upload supplement image:", error);
+
       toast({
         title: "Image upload failed",
         description: "Please try another image or save without an uploaded image.",
@@ -235,7 +235,7 @@ export function SupplementGallery({ openAddRequest = 0 }: { openAddRequest?: num
           : [];
         setGallerySupplements(fetchedSupplements as any);
       } catch (error) {
-        console.error("Failed to fetch supplements from backend:", error);
+
         try {
           const raw = localStorage.getItem(GALLERY_STORAGE_KEY);
           const parsed = raw ? (JSON.parse(raw) as unknown) : null;
@@ -490,7 +490,7 @@ export function SupplementGallery({ openAddRequest = 0 }: { openAddRequest?: num
 
         setGallerySupplements((prev) => [addedSupplement, ...prev]);
       } catch (error) {
-        console.error("Failed to create supplement:", error);
+
         toast({
           title: "Supplement not saved",
           description: "Unable to save the supplement to the server. It has been removed from the gallery.",
