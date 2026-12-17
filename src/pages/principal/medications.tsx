@@ -134,7 +134,7 @@ const MedicationsPage: React.FC = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [searchTerm, setSearchTerm] = useState('');
   const [sortField, setSortField] = useState('id');
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedMedication, setSelectedMedication] = useState<Medication | null>(null);
   const [editingMedicationId, setEditingMedicationId] = useState<number | null>(null);
@@ -159,7 +159,7 @@ const MedicationsPage: React.FC = () => {
     const fetchMedications = async () => {
       setIsLoading(true);
       try {
-        const response = await apiClient.get('/api/v2/supplements');
+        const response = await apiClient.get('/api/v2/supplements/user');
         const data = response.data?.data?.supplements || [];
         // Map API response to Medication type
         const mappedMedications: Medication[] = data.map((item: Record<string, unknown>) => ({
@@ -179,7 +179,7 @@ const MedicationsPage: React.FC = () => {
         }));
         setMedications(mappedMedications);
       } catch (error) {
-
+        toast.error('Failed to load medications. Please try again.');
         setMedications([]);
       } finally {
         setIsLoading(false);
@@ -213,6 +213,16 @@ const MedicationsPage: React.FC = () => {
   });
   const totalPages = Math.ceil(filteredData.length / itemsPerPage);
 
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, statusFilter]);
+
+  useEffect(() => {
+    if (totalPages > 0 && currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
+
   const sortedData = [...filteredData].sort((a, b) => {
     if (a[sortField as keyof Medication] < b[sortField as keyof Medication]) return sortDirection === 'asc' ? -1 : 1;
     if (a[sortField as keyof Medication] > b[sortField as keyof Medication]) return sortDirection === 'asc' ? 1 : -1;
@@ -241,8 +251,13 @@ const MedicationsPage: React.FC = () => {
       items.push(
         <PaginationItem key={i}>
           <PaginationLink
-            onClick={() => setCurrentPage(i)}
+            href="#"
+            onClick={(e) => {
+              e.preventDefault();
+              setCurrentPage(i);
+            }}
             isActive={currentPage === i}
+            className="cursor-pointer"
           >
             {i}
           </PaginationLink>
@@ -447,6 +462,7 @@ const MedicationsPage: React.FC = () => {
              description: created.description,
            };
           setMedications(prev => [medicationToAdd, ...prev]);
+          setCurrentPage(1);
           toast.success('Medication created successfully');
         }
       }
@@ -458,7 +474,6 @@ const MedicationsPage: React.FC = () => {
       setSelectedFile(null);
       setNewMedication(createEmptyMedication());
       setPreviewImage(null);
-      setIsDirty(false);
       setIsDirty(false);
     } catch (error) {
 
@@ -605,10 +620,10 @@ const MedicationsPage: React.FC = () => {
                 variant="outline"
                 size="icon"
                 aria-label="Medications count"
-                className="h-11 w-11 sm:h-10 sm:w-10 rounded-xl sm:rounded-lg border-gray-200 bg-white"
+                className="h-11 min-w-11 sm:h-10 sm:min-w-10 w-auto px-2.5 gap-1 rounded-xl sm:rounded-lg border-gray-200 bg-white"
               >
-                <Pill className="h-4 w-4" />
-                <p className="text-xs -mt-1 -ml-1 font-semibold">{isLoading ? '...' : medications.length}</p>
+                <Pill className="h-4 w-4 shrink-0" />
+                <p className="text-xs font-semibold">{isLoading ? '...' : medications.length}</p>
               </Button>
             </div>
           </div>
@@ -902,18 +917,22 @@ const MedicationsPage: React.FC = () => {
           </div>
 
           {/* Pagination - Only show when there's data */}
-          {!isLoading && medications.length > 0 && (
+          {!isLoading && filteredData.length > 0 && (
             <div className="p-4 bg-white border-t">
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-                {/* <div className="text-sm text-gray-500 order-2 sm:order-1">
-                  Showing {`${(currentPage - 1) * itemsPerPage + 1} to ${Math.min(currentPage * itemsPerPage, filteredData.length)}`} of {filteredData.length} entries
-                </div> */}
-                <Pagination className="order-1 sm:order-2">
-                  <PaginationContent>
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+                <div className="text-xs sm:text-sm text-gray-500 order-2 sm:order-1 shrink-0">
+                  Showing {(currentPage - 1) * itemsPerPage + 1} to {Math.min(currentPage * itemsPerPage, filteredData.length)} of {filteredData.length} entries
+                </div>
+                <Pagination className="order-1 sm:order-2 sm:mx-0 sm:w-auto">
+                  <PaginationContent className="flex-wrap justify-center">
                     <PaginationItem>
                       <PaginationPrevious
-                        onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-                        className={currentPage === 1 ? 'pointer-events-none opacity-50' : ''}
+                        href="#"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          setCurrentPage(prev => Math.max(1, prev - 1));
+                        }}
+                        className={currentPage === 1 ? 'pointer-events-none opacity-50' : 'cursor-pointer'}
                       />
                     </PaginationItem>
 
@@ -921,8 +940,12 @@ const MedicationsPage: React.FC = () => {
 
                     <PaginationItem>
                       <PaginationNext
-                        onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-                        className={currentPage === totalPages || totalPages === 0 ? 'pointer-events-none opacity-50' : ''}
+                        href="#"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          setCurrentPage(prev => Math.min(totalPages, prev + 1));
+                        }}
+                        className={currentPage === totalPages || totalPages === 0 ? 'pointer-events-none opacity-50' : 'cursor-pointer'}
                       />
                     </PaginationItem>
                   </PaginationContent>
