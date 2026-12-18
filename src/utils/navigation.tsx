@@ -35,7 +35,7 @@ export const roleNavigation = {
   [UserRole.BENFEK]: [
     { name: 'My Profile', href: '/benfek/my-profile', icon: User },
     { name: 'Account', href: '/benfek/account', icon: CreditCard },
-    { name: 'Bonus', href: '/benfek/bonus', icon: Gift },
+    { name: 'Voucher', href: '/benfek/voucher', icon: Gift },
     { name: 'Support', href: '/support', icon: LifeBuoy },
 
     // Kept for routing elsewhere, but the Benfek hamburger menu hides these (footer owns primary nav).
@@ -50,6 +50,7 @@ export const roleNavigation = {
     { name: 'Dashboard', href: '/dashboard', icon: Home },
   ],
   [UserRole.ADMIN]: [
+    { name: 'Growth overview', href: '/admin/growth', icon: Home },
     { name: 'WhatsApp Inbox', href: '/admin/inbox', icon: Shield },
   ],
 };

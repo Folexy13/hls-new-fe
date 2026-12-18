@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { BarChart3 } from 'lucide-react';
 import { ArrowLeft, CheckCheck, Download, File as FileIcon, Inbox, Loader2, LogOut, MapPin, Mic, Paperclip, Plus, RefreshCw, Reply, Search, Send, Square, UserRound, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -316,6 +318,7 @@ export default function InboxPage() {
   if (!allowed) return <main className="wa-access"><h1>Admin inbox unavailable</h1><p role="alert">{accessError}</p><Button onClick={() => window.location.reload()}><RefreshCw className="mr-2 h-4 w-4" />Retry</Button></main>;
   return <div className={`wa-app ${selectedId ? 'wa-has-selection' : ''}`}>
     <header className="wa-topbar"><img src={logo} alt="Health and Lifestyle Serenity" /><h1>WhatsApp Inbox</h1><span>{user?.name}</span>
+      <Link to="/admin/growth" title="Growth overview" aria-label="Growth overview"><BarChart3 size={19} /></Link>
       <Button size="icon" variant="ghost" title="Sign out" aria-label="Sign out" onClick={logout}><LogOut size={19} /></Button></header>
     <div className="wa-workspace">
       <aside className="wa-sidebar"><div className="wa-sidebar-head"><h2>Conversations</h2><Button size="icon" variant="ghost" title="New conversation" aria-label="New conversation" onClick={() => setNewOpen(true)}><Plus size={19} /></Button>
