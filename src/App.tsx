@@ -1,4 +1,5 @@
 import { Toaster } from "@/components/ui/toaster";
+import { lazy, Suspense } from 'react';
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -30,7 +31,7 @@ import MarketplacePage from "./pages/benfek/MarketplacePage";
 import ProductPage from "./pages/benfek/ProductPage";
 import QuizFormPage from "./pages/benfek/QuizFormPage";
 import BenfekMyProfilePage from "./pages/benfek/MyProfilePage";
-import BenfekBonusPage from "./pages/benfek/BonusPage";
+import BenfekVoucherPage from "./pages/benfek/VoucherPage";
 import BenfekAccountPage from "./pages/benfek/AccountPage";
 import PrincipalHomepage from "./pages/principal/Homepage";
 import WholesalerHomepage from "./pages/wholesaler/Homepage";
@@ -66,6 +67,7 @@ import PrincipalSignupPage from "./pages/principal/principalSignupPage";
 import WholesalerSignupPage from "./pages/wholesaler/WholesalerSignupPage";
 
 const queryClient = new QueryClient();
+const AdminGrowthPage = lazy(() => import('./pages/admin/GrowthPage'));
 const AppToaster = () => {
   const location = useLocation();
   return <Sonner position={location.pathname.startsWith('/admin') ? 'top-center' : 'bottom-right'} />;
@@ -83,6 +85,7 @@ const App = () => (
               <Routes>
                 <Route path="/admin" element={<RoleBasedRoute allowedRoles={[UserRole.ADMIN]}><Navigate to="/admin/inbox" replace /></RoleBasedRoute>} />
                 <Route path="/admin/inbox" element={<RoleBasedRoute allowedRoles={[UserRole.ADMIN]}><AdminInboxPage /></RoleBasedRoute>} />
+                <Route path="/admin/growth" element={<RoleBasedRoute allowedRoles={[UserRole.ADMIN]}><Suspense fallback={<main role="status" className="p-6">Loading growth overview...</main>}><AdminGrowthPage /></Suspense></RoleBasedRoute>} />
                 {/* Public routes */}
 
                 <Route path="/" element={<Homepage />} />
@@ -196,16 +199,17 @@ const App = () => (
                 />
 
                 <Route
-                  path="/benfek/bonus"
+                  path="/benfek/voucher"
                   element={
                     <RoleBasedRoute
                       allowedRoles={[UserRole.BENFEK]}
                       fallbackPath="/"
                     >
-                      <BenfekBonusPage />
+                      <BenfekVoucherPage />
                     </RoleBasedRoute>
                   }
                 />
+                <Route path="/benfek/bonus" element={<Navigate to="/benfek/voucher" replace />} />
                 <Route
                   path="/blog"
                   element={<BenfekArticlesPage />}

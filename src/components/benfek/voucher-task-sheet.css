@@ -1,0 +1,30 @@
+.voucher-sheet-overlay { position: fixed; inset: 0; z-index: 80; background: rgb(15 26 21 / 45%); }
+.voucher-task-sheet { position: fixed; left: 50%; transform: translateX(-50%); z-index: 81; display: flex; flex-direction: column; width: min(100%, 520px); background: white; border-radius: 8px 8px 0 0; padding: 12px 20px 0; color: #14251c; overflow: hidden; letter-spacing: 0; }
+.voucher-sheet-grip { width: 40px; height: 4px; background: #d8dfda; border-radius: 4px; margin: 0 auto 20px; flex-shrink: 0; }
+.voucher-sheet-heading { display: flex; gap: 12px; align-items: center; margin-bottom: 20px; flex-shrink: 0; }
+.voucher-sheet-heading > div { flex: 1; min-width: 0; }
+.voucher-sheet-heading h2 { font-size: 19px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.voucher-sheet-heading p { color: #5f6a64; font-size: 14px; margin-top: 4px; }
+.voucher-sheet-heading button { display: grid; place-items: center; width: 40px; height: 40px; flex-shrink: 0; }
+.voucher-platform { width: 44px; height: 44px; display: grid; place-items: center; background: #f2f5f3; border-radius: 8px; flex-shrink: 0; }
+.voucher-sheet-body { overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
+.voucher-task-tiles { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; margin-bottom: 24px; }
+.voucher-task-tiles > div { background: #f2f5f3; border-radius: 8px; padding: 12px 8px; }
+.voucher-task-tiles > div:first-child { background: #e7f4eb; }
+.voucher-task-tiles dt { font-size: 12px; color: #5f6a64; }
+.voucher-task-tiles dd { font-size: 18px; font-weight: 700; margin-top: 5px; overflow-wrap: anywhere; }
+.voucher-task-step { display: flex; gap: 12px; margin: 20px 0; }
+.voucher-step-number { display: grid; place-items: center; width: 26px; height: 26px; background: #087c43; color: white; border-radius: 50%; flex-shrink: 0; font-size: 13px; }
+.voucher-task-step > div { flex: 1; min-width: 0; }
+.voucher-task-step label, .voucher-task-step strong { font-size: 15px; font-weight: 600; }
+.voucher-task-step input { display: block; width: 100%; min-height: 46px; margin-top: 10px; border: 1px solid #b7c4bc; border-radius: 8px; padding: 10px 12px; font-size: 16px; }
+.voucher-open { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; margin-top: 10px; border: 1px solid #087c43; border-radius: 8px; color: #087c43; font-weight: 600; }
+.voucher-sheet-footer { flex-shrink: 0; padding: 12px 0 max(16px, env(safe-area-inset-bottom)); background: white; }
+.voucher-sheet-footer p { color: #5f6a64; font-size: 12px; text-align: center; margin-bottom: 12px; }
+.voucher-primary { width: 100%; min-height: 46px; border-radius: 8px; background: #087c43; color: white; font-weight: 600; }
+.voucher-task-sheet button:disabled { opacity: .5; cursor: not-allowed; }
+.voucher-task-warning { padding: 12px; background: #fff3df; color: #805000; font-size: 14px; margin-bottom: 12px; border-radius: 8px; overflow-wrap: anywhere; }
+.voucher-pending { text-align: center; padding: 20px 0; }
+.voucher-pending svg { margin: 0 auto 20px; color: #b47700; }
+.voucher-pending p { margin: 12px 0; line-height: 1.6; overflow-wrap: anywhere; }
+.voucher-task-sheet :focus-visible { outline: 2px solid #087c43; outline-offset: 3px; }
