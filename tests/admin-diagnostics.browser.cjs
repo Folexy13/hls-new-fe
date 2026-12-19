@@ -25,7 +25,8 @@ test('saved attachment processing failures reach the console once without filena
   const f = await fixture(route => route.fulfill({ json: { data: { attachment: {
     id: 'attachment-test', status: 'failed', filename: 'PRIVATE_FILENAME',
     error: 'Attachment processing failed. Diagnostic: ' + JSON.stringify({ stage: 'storage_upload', code: 'AccessDenied',
-      httpStatus: 403, headers: { Authorization: 'BEARER_SECRET' }, url: 'https://private.invalid/SECRET' }),
+      httpStatus: 403, diagnosticVersion: 2, providerMessage: 'This upload setting was rejected. https://private.invalid/SECRET',
+      headers: { Authorization: 'BEARER_SECRET' }, url: 'https://private.invalid/SECRET' }),
   } } } }));
   try {
     await f.page.evaluate(async () => {
@@ -37,6 +38,7 @@ test('saved attachment processing failures reach the console once without filena
     assert.equal(logs.length, 1);
     assert.equal(logs[0][1].diagnostic.stage, 'storage_upload');
     assert.equal(logs[0][1].diagnostic.code, 'AccessDenied');
+    assert.match(logs[0][1].diagnostic.providerMessage, /This upload setting was rejected/);
     assert.doesNotMatch(JSON.stringify(logs), /SECRET|PRIVATE_FILENAME|private\.invalid/);
   } finally { await f.context.close(); }
 });
