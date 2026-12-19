@@ -1,308 +1,412 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  Table, TableBody, TableCaption, TableCell, 
-  TableHead, TableHeader, TableRow 
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
 } from '@/components/ui/table';
-import { 
-  Pagination, PaginationContent, PaginationItem, 
-  PaginationLink, PaginationNext, PaginationPrevious 
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
 } from '@/components/ui/pagination';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
-import { 
-  Search, Filter, Download, Eye, ArrowUpDown,
-  ChevronDown, Calendar, RefreshCcw
-} from 'lucide-react';
+import { Search, Plus, RefreshCcw, ChevronDown } from 'lucide-react';
+import { toast } from 'react-toastify';
+import BackToDashboardButton from '@/components/BackToDashboardButton';
+import { apiClient } from '@/config/axios';
+import { PrincipalPurchaseItem, voucherMoney, voucherService } from '@/services/voucherService';
+import type { PaginationMeta } from '@/services/growthService';
+import { getApiErrorMessage } from '@/utils/apiError';
 
-// Define the Purchase type
-type Purchase = {
+interface InventoryProduct {
   id: number;
-  orderNumber: string;
-  benfekName: string;
-  date: string;
-  amount: string;
-  paymentMethod: string;
-  status: string;
-  items: number;
-};
+  name: string;
+  price: number;
+  stock: number;
+  category?: string;
+}
 
-// Mock data for purchases
-const mockPurchases: Purchase[] = Array(50).fill(0).map((_, i) => ({
-  id: i + 1,
-  orderNumber: `ORD-${Math.floor(10000 + Math.random() * 90000)}`,
-  benfekName: `Benfek ${Math.floor(Math.random() * 20) + 1}`,
-  date: new Date(Date.now() - Math.floor(Math.random() * 10000000000)).toLocaleDateString(),
-  amount: `₦${(Math.random() * 10000).toFixed(2)}`,
-  paymentMethod: ['Credit Card', 'Bank Transfer', 'Cash', 'Mobile Money'][Math.floor(Math.random() * 4)],
-  status: ['Completed', 'Processing', 'Pending', 'Failed'][Math.floor(Math.random() * 4)],
-  items: Math.floor(Math.random() * 10) + 1,
-}));
+const defaultMeta: PaginationMeta = {
+  total: 0,
+  page: 1,
+  limit: 10,
+  totalPages: 1,
+  hasNextPage: false,
+  hasPrevPage: false,
+};
 
 const PurchasesPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
-  const [purchases, setPurchases] = useState<Purchase[]>([]);
+  const [purchases, setPurchases] = useState<PrincipalPurchaseItem[]>([]);
+  const [summary, setSummary] = useState({ totalPurchases: 0, totalRevenueKobo: 0 });
+  const [pagination, setPagination] = useState<PaginationMeta>(defaultMeta);
   const [currentPage, setCurrentPage] = useState(1);
   const [searchTerm, setSearchTerm] = useState('');
-  const [sortField, setSortField] = useState('id');
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
-  const [openPurchaseId, setOpenPurchaseId] = useState<number | null>(null);
-  
-  const itemsPerPage = 10;
-  const totalPages = Math.ceil(mockPurchases.length / itemsPerPage);
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [openPurchaseId, setOpenPurchaseId] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState('');
 
-  // Simulate loading data
-  useEffect(() => {
-    setIsLoading(true);
-    const timer = setTimeout(() => {
-      setPurchases(mockPurchases);
-      setIsLoading(false);
-    }, 1000);
-    
-    return () => clearTimeout(timer);
-  }, []);
-
-  // Handle sorting
-  const handleSort = (field: string) => {
-    if (sortField === field) {
-      setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc');
-    } else {
-      setSortField(field);
-      setSortDirection('asc');
-    }
-  };
-
-  // Filter and sort data
-  const filteredData = purchases.filter(purchase => 
-    purchase.orderNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    purchase.benfekName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    purchase.status.toLowerCase().includes(searchTerm.toLowerCase())
-  );
-
-  const sortedData = [...filteredData].sort((a, b) => {
-    if (a[sortField as keyof Purchase] < b[sortField as keyof Purchase]) return sortDirection === 'asc' ? -1 : 1;
-    if (a[sortField as keyof Purchase] > b[sortField as keyof Purchase]) return sortDirection === 'asc' ? 1 : -1;
-    return 0;
+  // Record purchase modal state
+  const [isRecordOpen, setIsRecordOpen] = useState(false);
+  const [products, setProducts] = useState<InventoryProduct[]>([]);
+  const [recording, setRecording] = useState(false);
+  const [recordForm, setRecordForm] = useState({
+    supplementId: '',
+    quantity: '1',
+    benfekEmail: '',
+    paymentMethod: 'cash' as 'cash' | 'bank_transfer' | 'pos',
+    notes: '',
   });
 
-  // Paginate data
-  const paginatedData = sortedData.slice(
-    (currentPage - 1) * itemsPerPage,
-    currentPage * itemsPerPage
-  );
+  const loadPurchases = useCallback(async () => {
+    setIsLoading(true);
+    setLoadError('');
+    try {
+      const res = await voucherService.principalPurchases({
+        page: currentPage,
+        limit: 10,
+        status: statusFilter !== 'all' ? statusFilter : undefined,
+        q: searchTerm.trim() || undefined,
+      });
+      setPurchases(res.items);
+      setSummary(res.summary);
+      setPagination(res.pagination);
+    } catch (err) {
+      const msg = getApiErrorMessage(err, 'Failed to load purchases.');
+      setLoadError(msg);
+      toast.error(msg);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [currentPage, searchTerm, statusFilter]);
 
-  // Generate pagination items
-  const getPaginationItems = () => {
-    const items = [];
-    const maxVisiblePages = 5;
-    
-    let startPage = Math.max(1, currentPage - Math.floor(maxVisiblePages / 2));
-    const endPage = Math.min(totalPages, startPage + maxVisiblePages - 1);
-    
-    if (endPage - startPage + 1 < maxVisiblePages) {
-      startPage = Math.max(1, endPage - maxVisiblePages + 1);
+  useEffect(() => {
+    void loadPurchases();
+  }, [loadPurchases]);
+
+  const openRecordModal = async () => {
+    setIsRecordOpen(true);
+    try {
+      const res = await apiClient.get('/api/v2/supplements/user');
+      const items = (res.data?.data?.supplements || []) as InventoryProduct[];
+      setProducts(items.filter((item) => item.stock > 0));
+    } catch {
+      toast.error('Could not load your inventory products.');
     }
-    
-    for (let i = startPage; i <= endPage; i++) {
-      items.push(
-        <PaginationItem key={i}>
-          <PaginationLink 
-            onClick={() => setCurrentPage(i)} 
-            isActive={currentPage === i}
-          >
-            {i}
-          </PaginationLink>
-        </PaginationItem>
-      );
-    }
-    
-    return items;
   };
 
-  // Render status badge
-  const renderStatusBadge = (status: string) => {
-    let bgColor = '';
-    switch (status) {
-      case 'Completed':
-        bgColor = 'bg-emerald-100 text-emerald-800';
-        break;
-      case 'Processing':
-        bgColor = 'bg-blue-100 text-blue-800';
-        break;
-      case 'Pending':
-        bgColor = 'bg-amber-100 text-amber-800';
-        break;
-      case 'Failed':
-        bgColor = 'bg-red-100 text-red-800';
-        break;
-      default:
-        bgColor = 'bg-gray-100 text-gray-800';
+  const handleRecordPurchase = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const supplementId = Number.parseInt(recordForm.supplementId, 10);
+    const quantity = Number.parseInt(recordForm.quantity, 10);
+    if (!supplementId || !quantity || quantity < 1) {
+      toast.error('Select a product and valid quantity.');
+      return;
     }
-    
-    return (
-      <span className={`px-2 py-1 rounded-full text-xs font-medium ${bgColor}`}>
-        {status}
-      </span>
-    );
+    setRecording(true);
+    try {
+      await voucherService.recordPrincipalPurchase({
+        supplementId,
+        quantity,
+        benfekEmail: recordForm.benfekEmail.trim() || undefined,
+        paymentMethod: recordForm.paymentMethod,
+        notes: recordForm.notes.trim() || undefined,
+      });
+      toast.success('Purchase recorded successfully.');
+      setIsRecordOpen(false);
+      setRecordForm({ supplementId: '', quantity: '1', benfekEmail: '', paymentMethod: 'cash', notes: '' });
+      setCurrentPage(1);
+      await loadPurchases();
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Could not record purchase.'));
+    } finally {
+      setRecording(false);
+    }
+  };
+
+  const getStatusColor = (status: string) => {
+    const lower = status.toLowerCase();
+    if (lower === 'completed' || lower === 'paid') return 'bg-green-100 text-green-800';
+    if (lower.includes('pending')) return 'bg-yellow-100 text-yellow-800';
+    if (lower === 'refunded' || lower === 'failed' || lower === 'cancelled') return 'bg-red-100 text-red-800';
+    return 'bg-gray-100 text-gray-800';
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 pb-16">
-      {/* Page Header */}
-      <div className="bg-white border-b">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between">
-            <div>
-              <h1 className="text-2xl font-bold text-gray-900">Purchases</h1>
-              <p className="mt-1 text-sm text-gray-500">
-                View and manage all purchase orders
-              </p>
-            </div>
-            <div className="mt-4 md:mt-0 flex gap-2">
-              <Button variant="outline" className="flex items-center gap-2">
-                <Calendar className="h-4 w-4" />
-                Date Range
-              </Button>
-              <Button variant="outline" className="flex items-center gap-2">
-                <RefreshCcw className="h-4 w-4" />
-                Refresh
-              </Button>
-            </div>
+    <div className="min-h-screen bg-gray-50 pb-16 pt-[70px]">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 space-y-6">
+        <BackToDashboardButton className="text-black/90 hover:text-black/80" />
+
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900">Purchases</h1>
+            <p className="text-sm text-gray-600 mt-1">
+              {summary.totalPurchases} recorded purchases · Completed revenue: {voucherMoney(summary.totalRevenueKobo)}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" onClick={() => void loadPurchases()} disabled={isLoading}>
+              <RefreshCcw className="h-4 w-4 mr-2" />
+              Refresh
+            </Button>
+            <Button onClick={() => void openRecordModal()} className="bg-emerald-700 hover:bg-emerald-800 text-white">
+              <Plus className="h-4 w-4 mr-2" />
+              Record Purchase
+            </Button>
           </div>
         </div>
-      </div>
 
-      {/* Main Content */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <Card className="overflow-hidden">
-          {/* Table Controls */}
-          <div className="p-4 bg-white border-b flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-            <div className="relative w-full sm:w-64">
-              <Search className="absolute left-2 top-2.5 h-4 w-4 text-gray-400" />
+        <Card className="p-4">
+          <div className="flex flex-col sm:flex-row gap-3">
+            <div className="relative flex-1">
+              <Search className="h-4 w-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <Input
-                placeholder="Search orders..."
-                className="pl-8"
+                placeholder="Search order code, Benfek, or medication..."
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
+                className="pl-9"
               />
             </div>
-            <div className="flex items-center gap-2 w-full sm:w-auto">
-              <Button variant="outline" size="sm" className="flex items-center gap-2">
-                <Filter className="h-4 w-4" />
-                <span className="hidden sm:inline">Filter</span>
-                <ChevronDown className="h-4 w-4" />
-              </Button>
-              <Button variant="outline" size="sm" className="flex items-center gap-2">
-                <Download className="h-4 w-4" />
-                <span className="hidden sm:inline">Export</span>
-              </Button>
-            </div>
-          </div>
-
-          {/* Purchases List (Accordion) */}
-          <div className="p-4 space-y-2">
-            {isLoading ? (
-              Array(itemsPerPage).fill(0).map((_, index) => (
-                <div key={index} className="rounded-xl border border-slate-200 bg-white p-4">
-                  <div className="flex items-center justify-between gap-4">
-                    <Skeleton className="h-5 w-40" />
-                    <Skeleton className="h-5 w-20" />
-                    <Skeleton className="h-8 w-20" />
-                  </div>
-                </div>
-              ))
-            ) : paginatedData.length > 0 ? (
-              <Accordion
-                type="single"
-                collapsible
-                value={openPurchaseId ? `purchase-${openPurchaseId}` : undefined}
-                onValueChange={(value) =>
-                  setOpenPurchaseId(value ? Number(value.replace('purchase-', '')) : null)
-                }
-                className="space-y-2"
-              >
-                {paginatedData.map((purchase) => (
-                  <AccordionItem
-                    key={purchase.id}
-                    value={`purchase-${purchase.id}`}
-                    className="rounded-xl border border-slate-200 bg-white px-4 shadow-sm"
-                  >
-                    <AccordionTrigger className="rounded-lg bg-white py-4 hover:no-underline hover:bg-slate-50/70">
-                      <div className="flex w-full flex-row items-start gap-2 text-left sm:items-center">
-                        <div className="flex w-1/3 items-center gap-2 justify-start">
-                          <span className="text-sm font-semibold text-slate-900 truncate">{purchase.orderNumber}</span>
-                        </div>
-                        <div className="w-1/3 text-center">{renderStatusBadge(purchase.status)}</div>
-                        <div className="w-1/3 text-right">
-                          <div className="inline-flex items-center justify-end gap-2">
-                            <span className="text-sm font-semibold text-slate-900">{purchase.amount}</span>
-                            <Button variant="ghost" size="icon" className="h-8 w-8">
-                              <Eye className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </div>
-                      </div>
-                    </AccordionTrigger>
-                    <AccordionContent className="pb-4 pt-2">
-                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 rounded-xl border border-slate-200 bg-slate-100/70 p-4 text-sm text-slate-600">
-                        <div className="flex flex-col min-w-0">
-                          <p className="text-xs font-bold text-slate-500 uppercase">Purchase ID</p>
-                          <p className="mt-1 text-slate-900">{purchase.id}</p>
-                        </div>
-                        <div className="flex flex-col min-w-0 md:items-center items-end">
-                          <p className="text-xs font-bold text-slate-500 uppercase">Benfek</p>
-                          <p className="mt-1 text-slate-700">{purchase.benfekName}</p>
-                        </div>
-                        <div className="flex flex-col min-w-0 md:items-center">
-                          <p className="text-xs font-bold text-slate-500 uppercase">Date</p>
-                          <p className="mt-1 text-slate-700 whitespace-nowrap">{purchase.date}</p>
-                        </div>
-                        <div className="flex flex-col min-w-0 items-end">
-                          <p className="text-xs font-bold text-slate-500 uppercase">Payment Method</p>
-                          <p className="mt-1 text-slate-700">{purchase.paymentMethod}</p>
-                        </div>
-                      </div>
-                    </AccordionContent>
-                  </AccordionItem>
-                ))}
-              </Accordion>
-            ) : (
-              <div className="rounded-xl border border-dashed border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-                No purchases found. Try adjusting your search.
-              </div>
-            )}
-          </div>
-
-          {/* Pagination */}
-          <div className="p-4 bg-white border-t">
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-              <div className="text-sm text-gray-500 order-2 sm:order-1">
-                Showing {isLoading ? '...' : `${(currentPage - 1) * itemsPerPage + 1} to ${Math.min(currentPage * itemsPerPage, filteredData.length)}`} of {isLoading ? '...' : filteredData.length} entries
-              </div>
-              <Pagination className="order-1 sm:order-2">
-                <PaginationContent>
-                  <PaginationItem>
-                    <PaginationPrevious 
-                      onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-                      className={currentPage === 1 ? 'pointer-events-none opacity-50' : ''}
-                    />
-                  </PaginationItem>
-                  
-                  {getPaginationItems()}
-                  
-                  <PaginationItem>
-                    <PaginationNext 
-                      onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-                      className={currentPage === totalPages ? 'pointer-events-none opacity-50' : ''}
-                    />
-                  </PaginationItem>
-                </PaginationContent>
-              </Pagination>
-            </div>
+            <select
+              aria-label="Filter purchases by status"
+              value={statusFilter}
+              onChange={(e) => { setStatusFilter(e.target.value); setCurrentPage(1); }}
+              className="rounded-md border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700"
+            >
+              <option value="all">All statuses</option>
+              <option value="completed">Completed</option>
+              <option value="pending payment">Pending payment</option>
+              <option value="refunded">Refunded</option>
+            </select>
           </div>
         </Card>
+
+        {loadError && (
+          <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+            {loadError}
+          </div>
+        )}
+
+        <Card className="overflow-hidden">
+          {isLoading ? (
+            <div className="p-6 space-y-3">
+              {Array.from({ length: 5 }).map((_, index) => (
+                <Skeleton key={index} className="h-12 w-full" />
+              ))}
+            </div>
+          ) : purchases.length === 0 ? (
+            <div className="p-12 text-center">
+              <p className="text-gray-700 font-medium">No genuine purchases recorded yet.</p>
+              <p className="text-sm text-gray-500 mt-1">
+                Completed orders, medication voucher redemptions, and recorded in-pharmacy sales appear here.
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="hidden md:block overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Reference</TableHead>
+                      <TableHead>Benfek</TableHead>
+                      <TableHead>Products</TableHead>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Total</TableHead>
+                      <TableHead>Payment</TableHead>
+                      <TableHead>Status</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {purchases.map((purchase) => (
+                      <TableRow key={purchase.id}>
+                        <TableCell className="font-mono text-xs font-medium">{purchase.orderNumber}</TableCell>
+                        <TableCell>
+                          <div className="font-medium text-gray-900">{purchase.benfekName}</div>
+                          {purchase.benfekEmail && <div className="text-xs text-gray-500">{purchase.benfekEmail}</div>}
+                        </TableCell>
+                        <TableCell className="max-w-xs truncate text-sm">
+                          {purchase.productNames.join(', ')} ({purchase.items})
+                        </TableCell>
+                        <TableCell className="text-sm text-gray-600">
+                          {new Date(purchase.date).toLocaleDateString('en-GB')}
+                        </TableCell>
+                        <TableCell>
+                          <div className="font-semibold text-gray-900">{voucherMoney(purchase.amountKobo)}</div>
+                          {purchase.voucherAmountKobo > 0 && (
+                            <div className="text-xs text-emerald-700">
+                              Voucher: {voucherMoney(purchase.voucherAmountKobo)}
+                            </div>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-sm capitalize">{purchase.paymentMethod}</TableCell>
+                        <TableCell>
+                          <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${getStatusColor(purchase.status)}`}>
+                            {purchase.status}
+                          </span>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+
+              <div className="md:hidden divide-y">
+                {purchases.map((purchase) => {
+                  const expanded = openPurchaseId === purchase.id;
+                  return (
+                    <div key={purchase.id} className="p-4">
+                      <button
+                        type="button"
+                        onClick={() => setOpenPurchaseId(expanded ? null : purchase.id)}
+                        className="flex w-full items-center justify-between gap-2 text-left"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-mono text-xs text-gray-500">{purchase.orderNumber}</p>
+                          <p className="font-semibold text-gray-900 truncate">{purchase.benfekName}</p>
+                          <p className="text-sm font-medium text-emerald-800">{voucherMoney(purchase.amountKobo)}</p>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${getStatusColor(purchase.status)}`}>
+                            {purchase.status}
+                          </span>
+                          <ChevronDown className={`h-4 w-4 text-gray-400 transition-transform ${expanded ? 'rotate-180' : ''}`} />
+                        </div>
+                      </button>
+                      {expanded && (
+                        <div className="mt-3 pt-3 border-t text-xs text-gray-600 space-y-1">
+                          <p><strong>Products:</strong> {purchase.productNames.join(', ')} ({purchase.items})</p>
+                          <p><strong>Payment:</strong> {purchase.paymentMethod}</p>
+                          {purchase.voucherAmountKobo > 0 && (
+                            <p><strong>Voucher applied:</strong> {voucherMoney(purchase.voucherAmountKobo)}</p>
+                          )}
+                          <p><strong>Date:</strong> {new Date(purchase.date).toLocaleString('en-GB')}</p>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {pagination.totalPages > 1 && (
+                <div className="p-4 border-t flex flex-col sm:flex-row items-center justify-between gap-3">
+                  <span className="text-xs text-gray-500">
+                    Page {pagination.page} of {pagination.totalPages} ({pagination.total} purchases)
+                  </span>
+                  <Pagination className="sm:mx-0 sm:w-auto">
+                    <PaginationContent>
+                      <PaginationItem>
+                        <PaginationPrevious
+                          href="#"
+                          onClick={(e) => { e.preventDefault(); setCurrentPage((p) => Math.max(1, p - 1)); }}
+                          className={!pagination.hasPrevPage ? 'pointer-events-none opacity-50' : 'cursor-pointer'}
+                        />
+                      </PaginationItem>
+                      <PaginationItem>
+                        <PaginationLink href="#" isActive onClick={(e) => e.preventDefault()}>
+                          {pagination.page}
+                        </PaginationLink>
+                      </PaginationItem>
+                      <PaginationItem>
+                        <PaginationNext
+                          href="#"
+                          onClick={(e) => { e.preventDefault(); setCurrentPage((p) => Math.min(pagination.totalPages, p + 1)); }}
+                          className={!pagination.hasNextPage ? 'pointer-events-none opacity-50' : 'cursor-pointer'}
+                        />
+                      </PaginationItem>
+                    </PaginationContent>
+                  </Pagination>
+                </div>
+              )}
+            </>
+          )}
+        </Card>
       </div>
+
+      <Dialog open={isRecordOpen} onOpenChange={setIsRecordOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Record In-Pharmacy Purchase</DialogTitle>
+            <DialogDescription>
+              Log a genuine counter medication sale against your inventory.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleRecordPurchase} className="space-y-4">
+            <div>
+              <label className="block text-xs font-medium text-gray-700 mb-1">Product</label>
+              <select
+                required
+                value={recordForm.supplementId}
+                onChange={(e) => setRecordForm({ ...recordForm, supplementId: e.target.value })}
+                className="w-full rounded-md border border-gray-200 px-3 py-2 text-sm"
+              >
+                <option value="">Select inventory product</option>
+                {products.map((product) => (
+                  <option key={product.id} value={product.id}>
+                    {product.name} — ₦{product.price.toLocaleString()} ({product.stock} in stock)
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-gray-700 mb-1">Quantity</label>
+                <Input
+                  type="number"
+                  min={1}
+                  required
+                  value={recordForm.quantity}
+                  onChange={(e) => setRecordForm({ ...recordForm, quantity: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-700 mb-1">Payment method</label>
+                <select
+                  value={recordForm.paymentMethod}
+                  onChange={(e) => setRecordForm({ ...recordForm, paymentMethod: e.target.value as 'cash' | 'bank_transfer' | 'pos' })}
+                  className="w-full rounded-md border border-gray-200 px-3 py-2 text-sm"
+                >
+                  <option value="cash">Cash</option>
+                  <option value="bank_transfer">Bank transfer</option>
+                  <option value="pos">POS</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-gray-700 mb-1">Benfek email (optional)</label>
+              <Input
+                type="email"
+                placeholder="Link to an existing Benfek account"
+                value={recordForm.benfekEmail}
+                onChange={(e) => setRecordForm({ ...recordForm, benfekEmail: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-gray-700 mb-1">Notes (optional)</label>
+              <Input
+                placeholder="Receipt number or counter note"
+                value={recordForm.notes}
+                onChange={(e) => setRecordForm({ ...recordForm, notes: e.target.value })}
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button type="button" variant="outline" onClick={() => setIsRecordOpen(false)}>Cancel</Button>
+              <Button type="submit" disabled={recording} className="bg-emerald-700 hover:bg-emerald-800 text-white">
+                {recording ? 'Recording...' : 'Record Purchase'}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
