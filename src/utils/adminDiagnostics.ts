@@ -1,5 +1,5 @@
 type Diagnostic = { stage?: string; code?: string; httpStatus?: number; providerCode?: number;
-  providerSubcode?: number; databaseCode?: string; hint?: string };
+  providerSubcode?: number; databaseCode?: string; hint?: string; providerMessage?: string; diagnosticVersion?: number };
 
 const seen = new Set<string>();
 const safeDiagnostic = (value: unknown): Diagnostic | undefined => {
@@ -9,10 +9,16 @@ const safeDiagnostic = (value: unknown): Diagnostic | undefined => {
   for (const key of ['stage', 'code', 'databaseCode']) {
     if (typeof input[key] === 'string' && /^[a-zA-Z0-9_]{1,80}$/.test(input[key] as string)) result[key] = input[key] as string;
   }
-  for (const key of ['httpStatus', 'providerCode', 'providerSubcode']) {
+  for (const key of ['httpStatus', 'providerCode', 'providerSubcode', 'diagnosticVersion']) {
     if (Number.isSafeInteger(input[key]) && Number(input[key]) >= 0) result[key] = Number(input[key]);
   }
-  // Hints are deliberately kept out of console output; only allowlisted scalar codes are logged.
+  if (input.diagnosticVersion === 2 && typeof input.providerMessage === 'string') {
+    result.providerMessage = input.providerMessage.slice(0, 350)
+      .replace(/https?:\/\/\S+/gi, '[URL redacted]')
+      .replace(/\b(?:Bearer|Basic)\s+\S+/gi, '[authorization redacted]')
+      .replace(/\b(?:api[_ -]?(?:key|secret)|signature|token|password)\s*[:=]\s*[^\s,;]+/gi, '[credential redacted]');
+  }
+  // Do not log arbitrary response bodies or Axios configs; only this diagnostic projection is allowed.
   return result;
 };
 
