@@ -3,6 +3,7 @@ import axios from 'axios';
 import { API_BASE_URL } from './env';
 import { tokenManager } from '../utils/tokenManager';
 import { getSafeUserMessage } from '../utils/apiError';
+import { logAdminRequestFailure } from '../utils/adminDiagnostics';
 
 // Create axios instance
 export const apiClient = axios.create({
@@ -71,7 +72,7 @@ apiClient.interceptors.response.use(
       responseData.error = getSafeUserMessage(responseData.error);
     }
 
-    if (error.response?.status === 401 && !isAuthRequest && !originalRequest._retry) {
+    if (error.response?.status === 401 && !isAuthRequest && originalRequest && !originalRequest._retry) {
       originalRequest._retry = true;
 
       try {
@@ -82,13 +83,14 @@ apiClient.interceptors.response.use(
         originalRequest.headers.Authorization = `Bearer ${accessToken}`;
         return apiClient(originalRequest);
       } catch (refreshError) {
-
+        logAdminRequestFailure(error, { refreshAttempted: true, refreshSucceeded: false });
         tokenManager.clearTokens();
         window.location.href = '/auth/signin';
         return Promise.reject(refreshError);
       }
     }
 
+    logAdminRequestFailure(error, originalRequest?._retry ? { refreshAttempted: true, refreshSucceeded: true } : undefined);
     return Promise.reject(error);
   }
 );

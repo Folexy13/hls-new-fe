@@ -1,4 +1,5 @@
 import { apiClient } from '@/config/axios';
+import { logAttachmentDiagnostic } from '@/utils/adminDiagnostics';
 
 export type Attachment = { id: string; kind: string; filename: string; mimeType: string; byteSize?: number; status: string; error?: string; voice?: boolean };
 export type Conversation = { id: number; waId: string; customerName?: string; status: string; version: number; assignedToId?: number;
@@ -11,7 +12,12 @@ export type Message = { id: number; conversationId: number; kind: string; direct
 export type Template = { name: string; language: string; category: string; body: string; bodyVariables: string[]; headerVariables: string[];
   headerFormat?: string; headerText: string; buttons: { index: number; text: string; url: string }[]; supported: boolean };
 const root = '/api/v2/admin/whatsapp';
-const get = async (path: string, params?: object, signal?: AbortSignal) => (await apiClient.get(root + path, { params, signal })).data.data;
+const get = async (path: string, params?: object, signal?: AbortSignal) => {
+  const data = (await apiClient.get(root + path, { params, signal })).data.data;
+  if (data.attachment) logAttachmentDiagnostic(data.attachment);
+  for (const message of data.items || []) for (const attachment of message.attachments || []) logAttachmentDiagnostic(attachment);
+  return data;
+};
 export const adminInboxService = {
   access: () => get('/access'),
   admins: () => get('/admins'),

@@ -11,6 +11,7 @@ import logo from '@/images/logo.jpg';
 import './inbox.css';
 
 const errorText = (error: any) => error.response?.data?.message || 'Unable to complete the request. Please retry.';
+const attachmentErrorText = (error?: string) => error?.split(' Diagnostic: ')[0];
 const filenameKind = (file: File) => file.type === 'image/webp' ? 'sticker' : file.type.startsWith('image/') ? 'image'
   : file.type.startsWith('video/') ? 'video' : file.type.startsWith('audio/') ? 'audio' : 'document';
 const stamp = (value: string) => new Date(value).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -41,7 +42,7 @@ function AttachmentView({ attachment: initialAttachment, refresh }: { attachment
   return <div className="wa-attachment">
     <div className="wa-file-label"><FileIcon size={16} /><span>{attachment.filename}</span></div>
     <small>{attachment.kind}{attachment.byteSize ? ` - ${(attachment.byteSize / 1024).toFixed(0)} KB` : ''} - {attachment.status}</small>
-    {attachment.error && <p className="wa-error">{attachment.error}</p>}
+    {attachment.error && <p className="wa-error">{attachmentErrorText(attachment.error)}</p>}
     {attachment.status === 'ready' && <Button size="sm" variant="outline" disabled={busy} onClick={open} title="Open attachment">
       {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}Open attachment</Button>}
     {attachment.status === 'failed' && <Button size="sm" variant="outline" onClick={async () => {
@@ -202,7 +203,7 @@ function Composer({ conversation, replyTo, clearReply, sent, storageConfigured }
     </select><span className="wa-window">{windowOpen ? 'Reply window open' : 'Template required'}</span></div>
     {feedback && <p role={feedback.error ? 'alert' : 'status'} className={feedback.error ? 'wa-error' : 'wa-muted'}>{feedback.message}</p>}
     {conversation.status === 'resolved' && <p className="wa-muted">Conversation resolved</p>}
-    {!storageConfigured && <p className="wa-error">Private media storage is not configured.</p>}
+    {!storageConfigured && <p className="wa-error">Cloudinary attachment storage is not configured.</p>}
     {mode === 'template' && <div className="wa-template-form">
       <div className="wa-composer-tools"><select aria-label="Approved template" value={templateKey} onChange={event => { setTemplateKey(event.target.value); setValues({}); }} disabled={busy} required>
         <option value="">Select template</option>{templates.map(template => <option key={`${template.name}:${template.language}`} value={`${template.name}:${template.language}`} disabled={!template.supported}>{template.name} ({template.language}){!template.supported ? ' - unsupported layout' : ''}</option>)}
@@ -221,7 +222,7 @@ function Composer({ conversation, replyTo, clearReply, sent, storageConfigured }
     {['text', 'location'].includes(mode) && <textarea aria-label="Message" placeholder={mode === 'location' ? 'Location name (optional)' : 'Message'} value={text} maxLength={4096} onChange={event => setText(event.target.value)} disabled={busy || locked} rows={2} />}
     {files.length > 0 && <div className="wa-draft-files">{files.map(file => <div key={file.key}>
       <div className="wa-file-label"><Paperclip size={14} /><span>{file.attachment?.filename || file.file?.name}</span><Button type="button" size="icon" variant="ghost" title="Remove attachment" aria-label={`Remove ${file.attachment?.filename || file.file?.name}`} disabled={busy} onClick={() => setFiles(items => items.filter(item => item.key !== file.key))}><X size={14} /></Button></div>
-      <small>{file.error || file.attachment?.error || file.attachment?.status || `Uploading ${file.progress}%`}</small>
+      <small>{file.error || attachmentErrorText(file.attachment?.error) || file.attachment?.status || `Uploading ${file.progress}%`}</small>
       {mode === 'text' && ['image', 'video', 'document'].includes(file.attachment?.kind || (file.file ? filenameKind(file.file) : '')) && <input aria-label={`Caption for ${file.attachment?.filename || file.file?.name}`} placeholder="Caption (optional)" maxLength={1024} value={file.caption || ''} onChange={event => setFiles(items => items.map(item => item.key === file.key ? { ...item, caption: event.target.value } : item))} />}
       {file.attachment?.status === 'failed' && <Button type="button" size="sm" variant="outline" onClick={async () => { try { await service.retryAttachment(file.attachment!.id); const attachment = await service.attachment(file.attachment!.id); setFiles(items => items.map(item => item.key === file.key ? { ...item, attachment } : item)); } catch (error) { toast.error(errorText(error)); } }}><RefreshCw size={14} />Retry</Button>}
     </div>)}</div>}
