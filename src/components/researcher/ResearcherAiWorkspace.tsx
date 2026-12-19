@@ -22,6 +22,8 @@ import {
   AiApprovalEligibility,
   AiDraftPack,
   AiOutsideGallerySuggestion,
+  AiProviderCatalog,
+  AiProviderChoice,
   OutsideGalleryRequestItem,
   ResearcherAiSession,
   researcherService,
@@ -52,6 +54,8 @@ interface Props {
 export function ResearcherAiWorkspace({ verifiedCode, onPacksDispatched }: Props) {
   const { toast } = useToast();
   const [eligibility, setEligibility] = useState<AiApprovalEligibility | null>(null);
+  const [providerCatalog, setProviderCatalog] = useState<AiProviderCatalog | null>(null);
+  const [selectedProvider, setSelectedProvider] = useState<AiProviderChoice>("auto");
   const [sessions, setSessions] = useState<ResearcherAiSession[]>([]);
   const [activeSession, setActiveSession] = useState<ResearcherAiSession | null>(null);
   const [editablePacks, setEditablePacks] = useState<AiDraftPack[]>([]);
@@ -83,12 +87,14 @@ export function ResearcherAiWorkspace({ verifiedCode, onPacksDispatched }: Props
     if (!verifiedCode) return;
     setLoading(true);
     try {
-      const [elig, sessionList, outsideList] = await Promise.all([
+      const [elig, providers, sessionList, outsideList] = await Promise.all([
         researcherService.getAiEligibility(),
+        researcherService.getAiProviders().catch(() => null),
         researcherService.listAiSessions(verifiedCode),
         researcherService.listOutsideGalleryRequests(verifiedCode),
       ]);
       setEligibility(elig);
+      setProviderCatalog(providers);
       setSessions(sessionList);
       setOutsideRequests(outsideList);
       const latest = sessionList[0] || null;
@@ -120,11 +126,11 @@ export function ResearcherAiWorkspace({ verifiedCode, onPacksDispatched }: Props
   const handleGenerateDraft = async () => {
     setBusyAction("generate");
     try {
-      const created = await researcherService.generateAiDraft(verifiedCode, randomKey());
+      const created = await researcherService.generateAiDraft(verifiedCode, randomKey(), selectedProvider);
       applySessionUpdate(created);
       toast({
         title: "Clinical draft generated",
-        description: `Draft v${created.version} created via ${created.provider}. Review safety checks before approval.`,
+        description: `Draft v${created.version} created via ${created.provider} (${created.modelName}). Review safety checks before approval.`,
       });
     } catch (err) {
       toast({
@@ -351,7 +357,22 @@ export function ResearcherAiWorkspace({ verifiedCode, onPacksDispatched }: Props
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <select
+              aria-label="Select AI provider"
+              value={selectedProvider}
+              onChange={(e) => setSelectedProvider(e.target.value as AiProviderChoice)}
+              className="h-10 rounded-md border border-amber-300 bg-white px-2.5 text-xs text-gray-800"
+            >
+              <option value="auto">
+                Auto ({providerCatalog?.defaultOrder?.join(" → ") || "gemini → openai → anthropic → rules"})
+              </option>
+              {(providerCatalog?.providers || []).map((p) => (
+                <option key={p.id} value={p.id} disabled={!p.configured}>
+                  {p.label} ({p.configured ? p.model : "not configured"})
+                </option>
+              ))}
+            </select>
             <Button onClick={() => void handleGenerateDraft()} disabled={busyAction !== null} className="bg-researcher-primary text-white">
               <Sparkles className="h-4 w-4 mr-2" />
               {busyAction === "generate" ? "Generating..." : "Generate AI Drafts"}

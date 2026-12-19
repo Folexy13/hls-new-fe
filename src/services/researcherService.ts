@@ -140,6 +140,18 @@ export interface AiApprovalEligibility {
   } | null;
 }
 
+export type AiProviderChoice = "auto" | "gemini" | "openai" | "anthropic" | "deterministic";
+
+export interface AiProviderCatalog {
+  defaultOrder: Array<"gemini" | "openai" | "anthropic" | "deterministic">;
+  providers: Array<{
+    id: "gemini" | "openai" | "anthropic" | "deterministic";
+    label: string;
+    model: string;
+    configured: boolean;
+  }>;
+}
+
 export interface OutsideGalleryRequestItem {
   id: number;
   quizCode: string;
@@ -221,15 +233,20 @@ export const researcherService = {
     return response.data.data;
   },
 
+  async getAiProviders(): Promise<AiProviderCatalog> {
+    const response = await apiClient.get("/api/v2/researcher/ai/providers");
+    return response.data.data;
+  },
+
   async submitPharmacistCredential(payload: { licenseNumber: string; issuingBody?: string; expiresAt?: string | null; notes?: string }) {
     const response = await apiClient.post("/api/v2/researcher/ai/credentials", payload);
     return response.data.data;
   },
 
-  async generateAiDraft(code: string, idempotencyKey: string): Promise<ResearcherAiSession> {
+  async generateAiDraft(code: string, idempotencyKey: string, provider?: AiProviderChoice): Promise<ResearcherAiSession> {
     const response = await apiClient.post(
       "/api/v2/researcher/ai/sessions",
-      { code },
+      { code, ...(provider ? { provider } : {}) },
       { headers: { "Idempotency-Key": idempotencyKey } },
     );
     return response.data.data;
