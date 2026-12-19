@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { isAxiosError } from 'axios';
-import { BarChart3, Check, ChevronRight, Clock, Download, Home, Layers, LogOut, Menu, MessageCircle, Radio, RefreshCw, Tag, Users, X } from 'lucide-react';
+import { BarChart3, ChevronRight, Clock, Download, Home, Layers, LogOut, Menu, MessageCircle, Radio, RefreshCw, Tag, Users } from 'lucide-react';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { growthService, GrowthData, VoucherReview } from '@/services/growthService';
+import { growthService, GrowthData } from '@/services/growthService';
+import AdminVoucherWorkspace from '@/components/admin/AdminVoucherWorkspace';
 import { useStore } from '@/store/useStore';
 import logo from '@/images/logo.jpg';
 import './growth.css';
@@ -58,8 +59,6 @@ export default function GrowthPage() {
   const [data, setData] = useState<GrowthData | null>(null), [loading, setLoading] = useState(true);
   const [error, setError] = useState(''), [revision, setRevision] = useState(0), [exporting, setExporting] = useState(false);
   const [snapshotOpen, setSnapshotOpen] = useState(false), [saving, setSaving] = useState(false), [snapshotError, setSnapshotError] = useState('');
-  const [reviews, setReviews] = useState<VoucherReview[]>([]), [reviewError, setReviewError] = useState(''), [reviewLoading, setReviewLoading] = useState(false);
-  const [reason, setReason] = useState<Record<number, string>>({}), [reviewBusy, setReviewBusy] = useState<number | null>(null);
   const logout = useStore(state => state.logout);
   const go = (key: string) => { setSearch(key === 'overview' ? {} : { view: key }); setMenu(false); };
 
@@ -73,15 +72,6 @@ export default function GrowthPage() {
     return () => controller.abort();
   }, [range, revision]);
 
-  useEffect(() => {
-    if (view !== 'vouchers') return;
-    const controller = new AbortController(); setReviewError(''); setReviewLoading(true);
-    growthService.reviews(controller.signal).then(items => { if (!controller.signal.aborted) setReviews(items); })
-      .catch(error => { if (!controller.signal.aborted) setReviewError(errorMessage(error)); })
-      .finally(() => { if (!controller.signal.aborted) setReviewLoading(false); });
-    return () => controller.abort();
-  }, [view, revision]);
-
   const exportReport = async () => {
     setExporting(true);
     try {
@@ -90,11 +80,6 @@ export default function GrowthPage() {
       link.href = url; link.download = `hls-growth-${range.start}-${range.end}.csv`; link.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (error) { setError(errorMessage(error)); } finally { setExporting(false); }
-  };
-  const review = async (id: number, approve: boolean) => {
-    setReviewBusy(id); setReviewError('');
-    try { await growthService.review(id, approve, reason[id]); setRevision(value => value + 1); }
-    catch (error) { setReviewError(errorMessage(error)); } finally { setReviewBusy(null); }
   };
   const snapshot = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault(); setSaving(true); setSnapshotError('');
@@ -189,17 +174,7 @@ export default function GrowthPage() {
         {view === 'registrations' && <>{registrations}<div className="growth-two-column even">{activation}<section className="growth-section"><h2>Registered accounts</h2><table className="growth-table"><thead><tr><th>Role</th><th>Total</th><th>New</th></tr></thead><tbody>{data.totals.roles.map(role => <tr key={role.role}><th>{role.role}</th><td>{count(role.total)}</td><td>{count(role.added)}</td></tr>)}</tbody></table></section></div></>}
         {view === 'products' && <section className="growth-section"><h2>Product inventory · current</h2><table className="growth-table"><thead><tr><th>Status</th><th>Product records</th></tr></thead><tbody>{data.totals.productStatuses.map(row => <tr key={row.status}><th>{row.status.replace(/_/g, ' ')}</th><td>{count(row.count)}</td></tr>)}</tbody></table>{!data.totals.productStatuses.length && <p className="growth-muted">No products yet</p>}</section>}
         {view === 'channels' && channels}
-        {view === 'vouchers' && <>{vouchers}<section className="growth-section"><h2>Review queue · all pending submissions</h2>
-          {reviewError && <p className="growth-error" role="alert">{reviewError}</p>}
-          {reviewLoading && <p role="status">Loading submissions...</p>}
-          {!reviewLoading && !reviewError && !reviews.length && <p className="growth-muted">No submissions awaiting review</p>}
-          {reviews.map(item => <article className="growth-review" key={item.id}>
-            <div><h3>{item.user.firstName} {item.user.lastName}</h3><p>{item.task.title} · {item.handle}</p></div>
-            <label>Rejection reason<input maxLength={500} value={reason[item.id] || ''} onChange={event => setReason({ ...reason, [item.id]: event.target.value })} /></label>
-            <div className="growth-review-actions"><button disabled={reviewBusy !== null || !reason[item.id]?.trim()} onClick={() => review(item.id, false)}><X size={16} />Reject</button>
-              <button className="growth-primary" disabled={reviewBusy !== null} onClick={() => review(item.id, true)}><Check size={16} />Approve</button></div>
-          </article>)}
-        </section></>}
+        {view === 'vouchers' && <>{vouchers}<AdminVoucherWorkspace onMutated={() => setRevision(value => value + 1)} /></>}
         {view === 'reports' && <section className="growth-section"><div className="growth-section-heading"><h2>Growth report</h2><button className="growth-primary" disabled={exporting} onClick={exportReport}><Download size={16} />Export CSV</button></div>
           <h3>Metric definitions</h3><ul className="growth-definitions">{data.definitions.map(definition => <li key={definition}>{definition}</li>)}</ul></section>}
         <footer className="growth-updated">Updated {new Date(data.generatedAt).toLocaleString('en-GB', { timeZone: 'Africa/Lagos' })} WAT · <button onClick={() => go('reports')}>Metric definitions</button></footer>
