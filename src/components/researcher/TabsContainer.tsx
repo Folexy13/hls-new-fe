@@ -3,6 +3,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { UserProfile } from "@/components/researcher/UserProfile";
 import { SupplementsSelector } from "@/components/researcher/SupplementsSelector";
 import { SupplementGallery } from "@/components/researcher/SupplementGallery";
+import { ResearcherAiWorkspace } from "@/components/researcher/ResearcherAiWorkspace";
 import { researcherService } from "@/services/researcherService";
 import {
   calculatePackBudget,
@@ -84,7 +85,7 @@ export function TabsContainer() {
   }, [defaultTab, userVerified]);
 
   useEffect(() => {
-    if (!userVerified && activeTab === "supplements") {
+    if (!userVerified && (activeTab === "supplements" || activeTab === "ai")) {
       setActiveTab("profile");
     }
   }, [activeTab, userVerified]);
@@ -535,10 +536,10 @@ export function TabsContainer() {
     if (value === "gallery") {
       localStorage.removeItem("researcher.gallery.target_pack");
     }
-    if (value === "supplements" && !userVerified) {
+    if ((value === "supplements" || value === "ai") && !userVerified) {
       toast({
         title: "Verify code first",
-        description: "Please verify a benefek code before selecting supplements.",
+        description: "Please verify a benefek code before using supplement selection or the AI assistant.",
         variant: "destructive",
       });
       setActiveTab("profile");
@@ -596,6 +597,9 @@ export function TabsContainer() {
             <TabsTrigger className="w-full" value="supplements" disabled={!userVerified} aria-disabled={!userVerified}>
               Select Supplements
             </TabsTrigger>
+            <TabsTrigger className="w-full" value="ai" disabled={!userVerified} aria-disabled={!userVerified}>
+              AI Assistant
+            </TabsTrigger>
             <TabsTrigger className="w-full" value="gallery">Gallery</TabsTrigger>
           </TabsList>
         </div>
@@ -622,6 +626,17 @@ export function TabsContainer() {
           dispatchingPackId={dispatchingPackId}
           dispatchingAll={dispatchingAll}
         />
+      </TabsContent>
+
+      <TabsContent value="ai" className="animate-fade-in">
+        {userVerified && verifiedCode && (
+          <ResearcherAiWorkspace
+            verifiedCode={verifiedCode}
+            onPacksDispatched={() => {
+              window.dispatchEvent(new Event("researcher-pack-updated"));
+            }}
+          />
+        )}
       </TabsContent>
 
       <TabsContent value="gallery" className="animate-fade-in">

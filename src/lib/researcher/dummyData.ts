@@ -221,5 +221,8 @@ export const calculatePackBudget = (userBudget: { min: number; max: number }) =>
 };
 
 export const calculateTotalPrice = (items: Supplement[]) => {
-  return items.reduce((total, supplement) => total + supplement.price, 0);
+  return items.reduce((total, supplement) => {
+    const qty = Math.max(1, Number(supplement.quantity) || 1);
+    return total + Number(supplement.price || 0) * qty;
+  }, 0);
 };
