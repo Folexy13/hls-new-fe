@@ -203,7 +203,7 @@ function Composer({ conversation, replyTo, clearReply, sent, storageConfigured }
     </select><span className="wa-window">{windowOpen ? 'Reply window open' : 'Template required'}</span></div>
     {feedback && <p role={feedback.error ? 'alert' : 'status'} className={feedback.error ? 'wa-error' : 'wa-muted'}>{feedback.message}</p>}
     {conversation.status === 'resolved' && <p className="wa-muted">Conversation resolved</p>}
-    {!storageConfigured && <p className="wa-error">Private media storage is not configured.</p>}
+    {!storageConfigured && <p className="wa-error">Cloudinary attachment storage is not configured.</p>}
     {mode === 'template' && <div className="wa-template-form">
       <div className="wa-composer-tools"><select aria-label="Approved template" value={templateKey} onChange={event => { setTemplateKey(event.target.value); setValues({}); }} disabled={busy} required>
         <option value="">Select template</option>{templates.map(template => <option key={`${template.name}:${template.language}`} value={`${template.name}:${template.language}`} disabled={!template.supported}>{template.name} ({template.language}){!template.supported ? ' - unsupported layout' : ''}</option>)}
