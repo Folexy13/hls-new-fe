@@ -13,8 +13,14 @@ const period = (days: number) => ({ start: new Date(Date.parse(today()) - (days 
 const count = (value: number | null) => value === null ? 'Unavailable' : value.toLocaleString('en-NG');
 const money = (value: number | null) => value === null ? 'Unavailable' : new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(value / 100);
 const stamp = (value: string) => new Date(`${value}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-const errorMessage = (error: unknown) => isAxiosError(error) && typeof error.response?.data?.message === 'string'
-  ? error.response.data.message : 'Unable to load growth data. Please try again.';
+const errorMessage = (error: unknown) => {
+  if (isAxiosError(error)) {
+    if (error.response?.status === 401) return 'Your session could not be verified. Please sign out and sign in again.';
+    if (error.response?.status === 403) return 'Your account does not have administrator access to this dashboard.';
+    if (typeof error.response?.data?.message === 'string') return error.response.data.message;
+  }
+  return 'Unable to load growth data. Please try again.';
+};
 const views = [
   { key: 'overview', label: 'Overview', icon: Home }, { key: 'registrations', label: 'Registrations', icon: Users },
   { key: 'products', label: 'Products', icon: Layers }, { key: 'vouchers', label: 'Vouchers', icon: Tag },
