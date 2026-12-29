@@ -74,6 +74,8 @@ const WithdrawPage: React.FC = () => {
   const location = useLocation();
   const [isLoading, setIsLoading] = useState(true);
   const [isWalletLoading, setIsWalletLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [withdrawals, setWithdrawals] = useState<Withdrawal[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [searchTerm, setSearchTerm] = useState('');
@@ -105,6 +107,7 @@ const WithdrawPage: React.FC = () => {
     const loadPayoutDetails = async () => {
       setIsLoading(true);
       setIsWalletLoading(true);
+      setLoadFailed(false);
       try {
         const [principal, incomeSummary, withdrawalsData] = await Promise.all([
           principalService.getMe(),
@@ -146,11 +149,8 @@ const WithdrawPage: React.FC = () => {
 
         setPaymentMethods(nextMethods);
       } catch (error) {
-
-        setPaymentMethods([]);
-        setWithdrawals([]);
-        setWalletBalance(0);
-        setWithdrawableBalance(0);
+        // Never show a zero balance for a balance we could not read.
+        setLoadFailed(true);
       } finally {
         setIsLoading(false);
         setIsWalletLoading(false);
@@ -158,7 +158,7 @@ const WithdrawPage: React.FC = () => {
     };
 
     loadPayoutDetails();
-  }, []);
+  }, [loadAttempt]);
 
   // Handle withdrawal submission
   const handleWithdrawal = (e: React.FormEvent) => {
@@ -330,6 +330,19 @@ const WithdrawPage: React.FC = () => {
                             Your withdrawal request has been submitted successfully. It will be processed according to the selected payment method's processing time.
                           </p>
                         </div>
+                      </div>
+                    ) : loadFailed ? (
+                      <div role="alert" className="flex flex-col items-start gap-3 rounded-md border border-red-200 bg-red-50 p-4">
+                        <div className="flex items-start">
+                          <AlertCircle className="mr-3 mt-0.5 h-5 w-5 shrink-0 text-red-500" />
+                          <div>
+                            <h4 className="font-medium text-red-800">We could not load your balance</h4>
+                            <p className="mt-1 text-sm text-red-700">Your money and payout account have not changed. Check your connection and try again.</p>
+                          </div>
+                        </div>
+                        <Button type="button" variant="outline" onClick={() => setLoadAttempt((attempt) => attempt + 1)}>
+                          Try again
+                        </Button>
                       </div>
                     ) : (
                       <form onSubmit={handleWithdrawal} className="flex flex-col gap-6">

@@ -18,6 +18,7 @@ interface SupplementsSelectorProps {
   selectedSupplements: Record<string, Supplement[]>;
   onRemoveSupplement: (packId: string, supplementId: string) => void;
   budgetExceeded: Record<string, boolean>;
+  itemProblem: (item: Supplement) => string | null;
   packBudgets: Record<string, { min: number; max: number }> | null;
   onDispatchPack: (packId: string) => void;
   onDispatchAllPacks: () => void;
@@ -34,6 +35,7 @@ export function SupplementsSelector({
   selectedSupplements,
   onRemoveSupplement,
   budgetExceeded,
+  itemProblem,
   packBudgets,
   onDispatchPack,
   onDispatchAllPacks,
@@ -164,6 +166,9 @@ export function SupplementsSelector({
                                   {(supplement as any).qty > 1 && <span className="text-researcher-primary font-bold mr-1">{(supplement as any).qty}x</span>}
                                   {supplement.name}
                                 </p>
+                                {itemProblem(supplement) && (
+                                  <p className="text-xs font-medium text-red-600">{itemProblem(supplement)}. It cannot be dispatched.</p>
+                                )}
                               </div>
                             </div>
                             <div className="flex items-center">

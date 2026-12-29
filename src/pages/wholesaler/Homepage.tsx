@@ -58,6 +58,7 @@ import {
 } from "@/components/ui/table";
 import { apiClient } from "@/config/axios";
 import { useStore } from "@/store/useStore";
+import { EXPIRY_ERROR, isInvalidNewExpiry } from "@/utils/expiry";
 import { getApiErrorMessage } from "@/utils/apiError";
 import {
   wholesalerService,
@@ -348,6 +349,11 @@ const WholesalerHomepage: React.FC = () => {
     }
     if (productForm.stock.trim() && (!Number.isFinite(stock) || stock < 0)) {
       toast.error("Enter a valid stock quantity");
+      return;
+    }
+
+    if (isInvalidNewExpiry(productForm.expiryDate, editingProduct.expiryDate)) {
+      toast.error(EXPIRY_ERROR);
       return;
     }
 

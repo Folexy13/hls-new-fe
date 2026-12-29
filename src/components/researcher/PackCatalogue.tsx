@@ -71,14 +71,18 @@ export function PackCatalogue({
   const [itemImageIndexes, setItemImageIndexes] = useState<Record<string, number>>({});
   const [isShareDialogOpen, setIsShareDialogOpen] = useState(false);
   const [isSendingInvoice, setIsSendingInvoice] = useState(false);
-  const [addressMode, setAddressMode] = useState<"saved" | "new">(
-    savedDeliveryAddress.trim() ? "saved" : "new"
-  );
-  const [shouldSaveAddress, setShouldSaveAddress] = useState(Boolean(savedDeliveryAddress.trim()));
-  const supplementsPerCard = 2;
-  const totalPages = Math.max(1, Math.ceil(items.length / supplementsPerCard));
   const trimmedSavedDeliveryAddress = savedDeliveryAddress.trim();
   const trimmedDeliveryAddress = deliveryAddress.trim();
+  // A different address that the user has typed wins over the saved one
+  const prefersSavedAddress =
+    trimmedSavedDeliveryAddress.length > 0 &&
+    (!trimmedDeliveryAddress || trimmedDeliveryAddress === trimmedSavedDeliveryAddress);
+  const [addressMode, setAddressMode] = useState<"saved" | "new">(
+    prefersSavedAddress ? "saved" : "new"
+  );
+  const [shouldSaveAddress, setShouldSaveAddress] = useState(prefersSavedAddress);
+  const supplementsPerCard = 2;
+  const totalPages = Math.max(1, Math.ceil(items.length / supplementsPerCard));
   const effectiveDeliveryAddress =
     addressMode === "saved" ? trimmedSavedDeliveryAddress : trimmedDeliveryAddress;
   const canProceedToPayment =
@@ -107,7 +111,7 @@ export function PackCatalogue({
 
 
   useEffect(() => {
-    if (trimmedSavedDeliveryAddress) {
+    if (prefersSavedAddress) {
       setAddressMode("saved");
       setShouldSaveAddress(true);
       return;
@@ -115,6 +119,8 @@ export function PackCatalogue({
 
     setAddressMode("new");
     setShouldSaveAddress(false);
+    // Only when the saved address loads or changes, never on each keystroke
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trimmedSavedDeliveryAddress]);
 
   const currentItems = items.slice(

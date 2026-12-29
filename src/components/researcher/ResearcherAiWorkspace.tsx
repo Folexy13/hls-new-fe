@@ -32,6 +32,12 @@ const formatNaira = (kobo: number | null | undefined) => {
   return new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 0 }).format(kobo / 100);
 };
 
+// The server refuses a draft with more than this many of one item
+const MAX_ITEM_QUANTITY = 24;
+const clampQuantity = (value: string) => Math.min(MAX_ITEM_QUANTITY, Math.max(1, Math.trunc(Number(value)) || 1));
+
+const isBelowBudget = (pack: AiDraftPack) => Boolean(pack.budgetMinKobo && pack.computedTotalKobo < pack.budgetMinKobo);
+
 const randomKey = () => (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
 
 const statusBadgeStyle = (status: string) => {
@@ -512,11 +518,12 @@ export function ResearcherAiWorkspace({ verifiedCode, onPacksDispatched }: Props
                   <div className="flex items-center justify-between gap-2">
                     <CardTitle className="text-base">{pack.packName}</CardTitle>
                     <Badge variant={pack.withinBudget ? "outline" : "destructive"}>
-                      {pack.withinBudget ? "Within budget" : "Over budget"}
+                      {!pack.withinBudget ? "Over budget" : isBelowBudget(pack) ? "Below budget range" : "Within budget"}
                     </Badge>
                   </div>
                   <p className="text-xs text-muted-foreground mt-1">
                     Total: <strong>{formatNaira(pack.computedTotalKobo)}</strong> · Tier cap: {formatNaira(pack.budgetMaxKobo)}
+                    {isBelowBudget(pack) && <> · Tier minimum: {formatNaira(pack.budgetMinKobo)}</>}
                   </p>
                   <p className="text-xs text-gray-600 mt-1">{pack.rationale}</p>
                 </CardHeader>
@@ -564,10 +571,10 @@ export function ResearcherAiWorkspace({ verifiedCode, onPacksDispatched }: Props
                             <Input
                               type="number"
                               min={1}
-                              max={24}
+                              max={MAX_ITEM_QUANTITY}
                               disabled={activeSession.status === "dispatched"}
                               value={item.quantity}
-                              onChange={(e) => updateItemField(pack.packId, item.supplementId, { quantity: Math.max(1, Number(e.target.value) || 1) })}
+                              onChange={(e) => updateItemField(pack.packId, item.supplementId, { quantity: clampQuantity(e.target.value) })}
                               className="h-7 text-xs"
                             />
                           </label>

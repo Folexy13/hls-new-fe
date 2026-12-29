@@ -15,6 +15,18 @@ import { budgetRangeOptions } from "@/lib/researcher/taxonomy";
 import { useToast } from "@/components/ui/use-toast";
 import { useLocation } from "react-router-dom";
 import { getApiErrorMessage } from "@/utils/apiError";
+import { isExpired } from "@/utils/expiry";
+
+/** Says why an item cannot be sent to a Benfek, or null when it can. The server applies the same checks. */
+function itemProblem(item: any): string | null {
+  const quantity = Math.max(1, Number(item.qty) || 1);
+  if (isExpired(item.expiryDate)) return `${item.name} has expired`;
+  if (String(item.status || "").toLowerCase() === "inactive") return `${item.name} is inactive`;
+  if (item.stock === undefined || item.stock === null) return null;
+  if (Number(item.stock) <= 0) return `${item.name} is out of stock`;
+  if (Number(item.stock) < quantity) return `${item.name} has only ${item.stock} in stock`;
+  return null;
+}
 
 function packWhatsAppFeedback(status?: string) {
   if (status === "accepted") return "WhatsApp notification submitted.";
@@ -62,9 +74,6 @@ export function TabsContainer() {
     useState<Record<string, Supplement[]>>(emptySelected);
   const [packsHydrated, setPacksHydrated] = useState(false);
   const [galleryAddRequest, setGalleryAddRequest] = useState(0);
-  const [budgetExceeded, setBudgetExceeded] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(packCategories.map((p) => [p.id, false]))
-  );
   const [userBudget, setUserBudget] = useState<{ min: number; max: number } | null>(null);
   const [benfekData, setBenfekData] = useState<any | null>(null);
   const [dispatchedPacks, setDispatchedPacks] = useState<Record<string, boolean>>({});
@@ -75,6 +84,32 @@ export function TabsContainer() {
   const { toast } = useToast();
 
   const packBudgets = userBudget ? calculatePackBudget(userBudget) : null;
+  const isOverBudget = (packId: string, items: Supplement[]) => {
+    const max = Number(packBudgets?.[packId as keyof typeof packBudgets]?.max) || 0;
+    return max > 0 && calculateTotalPrice(items) > max;
+  };
+  // Worked out from the items, so packs loaded from the server or the gallery are checked too.
+  const budgetExceeded = Object.fromEntries(
+    packCategories.map((p) => [p.id, isOverBudget(p.id, selectedSupplements[p.id] || [])])
+  ) as Record<string, boolean>;
+  const itemProblems = Object.fromEntries(
+    packCategories.map((p) => [p.id, (selectedSupplements[p.id] || []).map(itemProblem).filter(Boolean)])
+  ) as Record<string, string[]>;
+
+  /** Shows why a pack cannot be dispatched. Returns true when it is blocked. */
+  const blockDispatch = (packId: string, packName: string) => {
+    const reasons = [
+      ...itemProblems[packId],
+      ...(budgetExceeded[packId] ? ["the total is above the pack budget"] : []),
+    ];
+    if (!reasons.length) return false;
+    toast({
+      title: `${packName} cannot be dispatched`,
+      description: `${reasons.join("; ")}. Change the items and try again.`,
+      variant: "destructive",
+    });
+    return true;
+  };
 
   useEffect(() => {
     if (!userVerified && defaultTab === "supplements") {
@@ -279,7 +314,6 @@ export function TabsContainer() {
     }
     setSelectedSupplements(emptySelected);
     setPackRationales({});
-    setBudgetExceeded(Object.fromEntries(packCategories.map((p) => [p.id, false])));
     setUserBudget(null);
     setPacksHydrated(false);
     if (activeTab === "supplements") setActiveTab("profile");
@@ -296,10 +330,8 @@ export function TabsContainer() {
 
     if (packBudgets) {
       const totalPackPrice = calculateTotalPrice(updated[packId]);
-      const isExceeded = totalPackPrice > packBudgets[packId].max;
 
-      if (isExceeded && !budgetExceeded[packId]) {
-        setBudgetExceeded((prev) => ({ ...prev, [packId]: true }));
+      if (isOverBudget(packId, updated[packId]) && !budgetExceeded[packId]) {
         toast({
           title: "Budget Exceeded",
           description: `The total cost of this pack (₦${totalPackPrice.toLocaleString()}) exceeds the budget limit of ₦${packBudgets[
@@ -325,15 +357,6 @@ export function TabsContainer() {
 
     setSelectedSupplements(updated);
 
-    if (packBudgets) {
-      const totalPackPrice = calculateTotalPrice(updated[packId]);
-      const isExceeded = totalPackPrice > packBudgets[packId].max;
-
-      if (!isExceeded && budgetExceeded[packId]) {
-        setBudgetExceeded((prev) => ({ ...prev, [packId]: false }));
-      }
-    }
-
     toast({
       title: "Supplement removed",
       description: "Removed supplement from pack",
@@ -353,6 +376,7 @@ export function TabsContainer() {
     if (!verifiedCode) {
       return;
     }
+    if (blockDispatch(packId, packName)) return;
 
     const packItems = selectedSupplements[packId] || [];
     const missingWholesaleSelection = packItems.filter((item: any) => {
@@ -435,6 +459,9 @@ export function TabsContainer() {
       });
       return;
     }
+
+    // Check every pack before sending any, so nothing is half dispatched.
+    if (packsToDispatch.some((pack) => blockDispatch(pack.id, pack.name))) return;
 
     let succeeded = 0;
     let notificationsQueued = 0;
@@ -617,6 +644,7 @@ export function TabsContainer() {
           selectedSupplements={selectedSupplements}
           onRemoveSupplement={handleRemoveSupplement}
           budgetExceeded={budgetExceeded}
+          itemProblem={itemProblem}
           packBudgets={packBudgets as any}
           onDispatchPack={handleDispatchPack}
           onDispatchAllPacks={handleDispatchAllPacks}

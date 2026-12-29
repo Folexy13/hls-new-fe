@@ -316,7 +316,8 @@ const Dashboard = () => {
 
         if (!mounted) return;
 
-        setDeliveryAddress(savedDeliveryAddress || '');
+        // Keep anything typed while the profile was loading
+        setDeliveryAddress((typed) => (typed.trim() ? typed : savedDeliveryAddress || ''));
         setSavedDeliveryAddress(savedDeliveryAddress || '');
 
         if (savedName) {

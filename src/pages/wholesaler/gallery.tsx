@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useStore } from "@/store/useStore";
+import { EXPIRY_ERROR, isInvalidNewExpiry } from "@/utils/expiry";
 import { getApiErrorMessage } from "@/utils/apiError";
 import {
   wholesalerService,
@@ -140,6 +141,10 @@ const WholesalerGalleryPage: React.FC = () => {
     const stock = Number(formData.stock);
     if (!formData.name.trim() || !formData.description.trim() || !Number.isFinite(price) || price <= 0 || !Number.isFinite(stock) || stock < 0) {
       toast.error("Enter product name, description, price, and stock");
+      return;
+    }
+    if (isInvalidNewExpiry(formData.expiryDate)) {
+      toast.error(EXPIRY_ERROR);
       return;
     }
 

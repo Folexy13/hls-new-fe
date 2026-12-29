@@ -50,22 +50,13 @@ import { apiClient } from '@/config/axios';
 import { toast } from 'sonner';
 import BackToDashboardButton from '@/components/BackToDashboardButton';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
+import { getApiErrorMessage } from '@/utils/apiError';
+import {
+  benfekDetailsSchema, parseBenfekCsv, HEALTH_COLUMNS, REQUIRED_COLUMNS, type BenfekDetails,
+} from '@/utils/benfekCsv';
 
 // Define form validation schema
-const formSchema = z.object({
-  firstName: z.string().min(2, { message: 'First name must be at least 2 characters.' }),
-  lastName: z.string().min(2, { message: 'Last name must be at least 2 characters.' }),
-  email: z.string().email({ message: 'Please enter a valid email address.' }),
-  phone: z.string().min(10, { message: 'Phone number must be at least 10 characters.' }),
-  age: z.string().min(1, { message: 'Age is required.' }),
-  gender: z.string().min(1, { message: 'Please select a gender.' }),
-  weight: z.string().min(1, { message: 'Weight is required.' }),
-  height: z.string().min(1, { message: 'Height is required.' }),
-  allergies: z.array(z.string()).optional(),
-  scares: z.array(z.string()).optional(),
-  familyCondition: z.array(z.string()).optional(),
-  medications: z.array(z.string()).optional(),
-  hasCurrentCondition: z.array(z.string()).optional(),
+const formSchema = benfekDetailsSchema.extend({
   // specialty: z.string().min(1, { message: 'Please select a specialty.' }),
   // licenseNumber: z.string().min(5, { message: 'License number must be at least 5 characters.' }),
   // address: z.string().min(10, { message: 'Address must be at least 10 characters.' }),
@@ -86,6 +77,38 @@ const HEALTH_FIELD_OPTIONS = {
   medications: ['Vitamin D', 'Omega-3', 'Paracetamol', 'Metformin', 'Lisinopril'],
   hasCurrentCondition: ['Asthma', 'Hypertension', 'Diabetes', 'Ulcer', 'Arthritis'],
 } as const;
+
+// Saves one Benfek on the server, which also sends the invitation.
+const createBenfek = async (values: BenfekDetails, notificationRemindersEnabled: boolean) => {
+  const payload = {
+    // API expects these names
+    benfekName: `${values.firstName} ${values.lastName}`.trim(),
+    benfekEmail: values.email,
+    benfekPhone: values.phone,
+    benfekAge: values.age,
+    benfekGender: values.gender,
+    benfekWeight: values.weight,
+    benfekHeight: values.height,
+    allergies: values.allergies?.length ? values.allergies : undefined,
+    familyCondition: values.familyCondition?.length ? values.familyCondition : undefined,
+    medications: values.medications?.length ? values.medications : undefined,
+    scares: values.scares?.length ? values.scares : undefined,
+    currentConditions: values.hasCurrentCondition?.length ? values.hasCurrentCondition : undefined,
+    hasCurrentCondition: (values.hasCurrentCondition ?? []).some(Boolean),
+    notificationRemindersEnabled,
+  };
+  try {
+    return await apiClient.post('/api/v2/quiz-code/create', payload);
+  } catch (err: any) {
+    // Some backends expose a different route name. Try a sensible fallback.
+    if (err?.response?.status === 404) {
+      return apiClient.post('/api/v2/quiz-code/generate', payload);
+    }
+    throw err;
+  }
+};
+
+type BulkOutcome = { line: number; name: string; status: 'added' | 'failed' | 'not_sent'; message: string };
 
 type MultiSelectCreatableProps = {
   label: string;
@@ -216,6 +239,11 @@ const AddBenfekPage: React.FC = () => {
   const [isSuccess, setIsSuccess] = useState(false);
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [dragActive, setDragActive] = useState(false);
+  const [bulkConsent, setBulkConsent] = useState(false);
+  const [bulkError, setBulkError] = useState<string | null>(null);
+  const [bulkProgress, setBulkProgress] = useState<string | null>(null);
+  const [bulkOutcomes, setBulkOutcomes] = useState<BulkOutcome[]>([]);
+  const [bulkIgnoredColumns, setBulkIgnoredColumns] = useState<string[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
   const [showSentModal, setShowSentModal] = useState(false);
   const [emailSent, setEmailSent] = useState<boolean | null>(null);
@@ -271,37 +299,7 @@ const AddBenfekPage: React.FC = () => {
     setIsSubmitting(true);
     setFormError(null);
     try {
-      const benfekName = `${values.firstName} ${values.lastName}`.trim();
-      const conditionDetails = (values.hasCurrentCondition ?? []).filter(Boolean).join(', ');
-
-      const payload = {
-        // API expects these names
-        benfekName,
-        benfekEmail: values.email,
-        benfekPhone: values.phone,
-        benfekAge: values.age,
-        benfekGender: values.gender,
-        benfekWeight: values.weight,
-        benfekHeight: values.height,
-        allergies: values.allergies?.length ? values.allergies : undefined,
-        familyCondition: values.familyCondition?.length ? values.familyCondition : undefined,
-        medications: values.medications?.length ? values.medications : undefined,
-        scares: values.scares?.length ? values.scares : undefined,
-        currentConditions: values.hasCurrentCondition?.length ? values.hasCurrentCondition : undefined,
-        hasCurrentCondition: conditionDetails.length > 0,
-        notificationRemindersEnabled: values.notificationRemindersEnabled,
-      };
-      let response;
-      try {
-        response = await apiClient.post('/api/v2/quiz-code/create', payload);
-      } catch (err: any) {
-        // Some backends expose a different route name. Try a sensible fallback.
-        if (err?.response?.status === 404) {
-          response = await apiClient.post('/api/v2/quiz-code/generate', payload);
-        } else {
-          throw err;
-        }
-      }
+      const response = await createBenfek(values, values.notificationRemindersEnabled);
 
       setEmailSent(response?.data?.data?.emailDelivery?.sent === true);
       setEmailStatus(response?.data?.data?.emailDelivery?.status);
@@ -337,10 +335,17 @@ const AddBenfekPage: React.FC = () => {
     }
   };
 
+  const selectFile = (file: File | null) => {
+    setUploadedFile(file);
+    setBulkError(null);
+    setBulkOutcomes([]);
+    setBulkIgnoredColumns([]);
+  };
+
   // Handle file upload
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
-      setUploadedFile(e.target.files[0]);
+      selectFile(e.target.files[0]);
     }
   };
 
@@ -363,32 +368,75 @@ const AddBenfekPage: React.FC = () => {
     setDragActive(false);
 
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      setUploadedFile(e.dataTransfer.files[0]);
+      selectFile(e.dataTransfer.files[0]);
     }
   };
 
   // Handle file removal
   const handleRemoveFile = () => {
-    setUploadedFile(null);
+    selectFile(null);
   };
 
   // Handle bulk upload submission
-  const handleBulkUpload = () => {
-    if (!uploadedFile) return;
+  const handleBulkUpload = async () => {
+    if (!uploadedFile || isSubmitting) return;
+    setBulkError(null);
+    setBulkOutcomes([]);
+    if (!/\.csv$/i.test(uploadedFile.name)) {
+      setBulkError('Choose a CSV file.');
+      return;
+    }
+    if (!bulkConsent) {
+      setBulkError('Confirm that you have permission to add these Benfeks.');
+      return;
+    }
 
     setIsSubmitting(true);
-
-    // Simulate API call
-    setTimeout(() => {
+    const outcomes: BulkOutcome[] = [];
+    try {
+      const { rows, ignoredColumns } = parseBenfekCsv(await uploadedFile.text());
+      setBulkIgnoredColumns(ignoredColumns);
+      let stopped = false;
+      // One at a time: each accepted row saves a Benfek and sends an invitation.
+      for (const [index, row] of rows.entries()) {
+        const { line, name } = row;
+        setBulkProgress(`Processing ${index + 1} of ${rows.length}...`);
+        if (row.error !== undefined) {
+          outcomes.push({ line, name, status: 'failed', message: row.error });
+        } else if (stopped) {
+          outcomes.push({ line, name, status: 'not_sent', message: 'Not sent because the upload stopped early.' });
+        } else {
+          try {
+            const response = await createBenfek(row.details, false);
+            const email = response?.data?.data?.emailDelivery;
+            outcomes.push({
+              line, name, status: 'added',
+              message: email?.sent === true ? 'Added. Email invitation sent.'
+                : email?.status === 'pending' ? 'Added. Email invitation is pending and will be retried automatically.'
+                  : 'Added, but the email invitation was not sent. Retry it from the Benfek list.',
+            });
+          } catch (error) {
+            const status = (error as { response?: { status?: number } })?.response?.status;
+            // Without a reply, or without access, the remaining rows would fail the same way.
+            stopped = !status || [401, 403, 429].includes(status);
+            outcomes.push({
+              line, name, status: 'failed',
+              message: !status ? 'No reply from the server. Check your Benfek list before trying this row again.'
+                : status === 401 ? 'Your session has ended. Sign in again.'
+                  : getApiErrorMessage(error, 'Failed to add benfek.'),
+            });
+          }
+        }
+        setBulkOutcomes([...outcomes]);
+      }
+    } catch (error) {
+      setBulkError(error instanceof Error ? error.message : 'The file could not be read.');
+    } finally {
+      if (outcomes.some((outcome) => outcome.status === 'added')) sessionStorage.setItem('benfeksNeedsRefresh', '1');
+      if (outcomes.length && outcomes.every((outcome) => outcome.status === 'added')) setUploadedFile(null);
+      setBulkProgress(null);
       setIsSubmitting(false);
-      setIsSuccess(true);
-
-      // Reset after 3 seconds
-      setTimeout(() => {
-        setIsSuccess(false);
-        setUploadedFile(null);
-      }, 3000);
-    }, 1500);
+    }
   };
 
   return (
@@ -824,8 +872,11 @@ const AddBenfekPage: React.FC = () => {
                           <h4 className="text-blue-800 font-medium">CSV Format Instructions</h4>
                           <p className="text-blue-700 text-sm mt-1">
                             Your CSV file should include the following columns:
-                            firstName, lastName, email, phone, age, gender, specialty,
-                            licenseNumber, address, city, state, commissionRate.
+                            {REQUIRED_COLUMNS.join(', ')}. Weight is in kg and height in cm.
+                          </p>
+                          <p className="text-blue-700 text-sm mt-1">
+                            Optional health columns: {HEALTH_COLUMNS.join(', ')}.
+                            Separate several values with a semicolon inside quotes, for example "Peanuts;Dust".
                           </p>
                         </div>
                       </div>
@@ -863,10 +914,29 @@ const AddBenfekPage: React.FC = () => {
                              <Upload className="h-5 w-5 text-gray-500 mr-3" />
                              <span>{uploadedFile.name}</span>
                           </div>
-                          <Button variant="ghost" size="icon" onClick={handleRemoveFile}>
+                          <Button variant="ghost" size="icon" onClick={handleRemoveFile} disabled={isSubmitting} aria-label="Remove file">
                             <X className="h-4 w-4" />
                           </Button>
                         </div>
+                      )}
+
+                      <div className="mb-4 flex items-start space-x-3 rounded-md border p-4">
+                        <Checkbox
+                          id="bulk-consent"
+                          checked={bulkConsent}
+                          disabled={isSubmitting}
+                          onCheckedChange={(checked) => setBulkConsent(checked === true)}
+                        />
+                        <label htmlFor="bulk-consent" className="text-sm leading-snug text-gray-700">
+                          I confirm that every Benfek in this file has agreed to be added to my network. Each one will be sent an invitation.
+                        </label>
+                      </div>
+
+                      {bulkError && (
+                        <p role="alert" className="mb-4 flex items-start text-sm text-red-600">
+                          <AlertCircle className="mr-2 mt-0.5 h-4 w-4 shrink-0" />
+                          {bulkError}
+                        </p>
                       )}
 
                       <Button
@@ -875,8 +945,27 @@ const AddBenfekPage: React.FC = () => {
                         disabled={!uploadedFile || isSubmitting}
                       >
                         {isSubmitting && <LoadingSpinner className="mr-2" />}
-                        {isSubmitting ? "Processing..." : "Upload and Process"}
+                        {isSubmitting ? bulkProgress ?? "Processing..." : "Upload and Process"}
                       </Button>
+
+                      {bulkOutcomes.length > 0 && !isSubmitting && (
+                        <div className="mt-6" role="status">
+                          <h4 className="font-semibold text-gray-900">
+                            {bulkOutcomes.filter((outcome) => outcome.status === 'added').length} of {bulkOutcomes.length} Benfeks added
+                          </h4>
+                          {bulkIgnoredColumns.length > 0 && (
+                            <p className="mt-1 text-sm text-gray-600">These columns were not used: {bulkIgnoredColumns.join(', ')}.</p>
+                          )}
+                          <ul className="mt-3 max-h-80 divide-y overflow-y-auto rounded-md border">
+                            {bulkOutcomes.map((outcome) => (
+                              <li key={outcome.line} className="p-3 text-sm">
+                                <span className="font-medium text-gray-900">Line {outcome.line}: {outcome.name}</span>
+                                <span className={`block ${outcome.status === 'added' ? 'text-emerald-700' : 'text-red-600'}`}>{outcome.message}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
                     </div>
                   </Card>
                 </TabsContent>

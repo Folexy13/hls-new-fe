@@ -8,9 +8,10 @@ import { Label } from '@/components/ui/label';
 import { useStore } from '../store/useStore';
 import { toast } from 'react-toastify';
 import { authService } from '../services/authService';
-import { tokenManager } from '@/utils/tokenManager';
 import { getApiErrorMessage } from '@/utils/apiError';
+import { getSignInCallbackPath } from '@/utils/signInCallback';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
+import { isStrongPassword, PASSWORD_RULES } from '@/utils/password';
 
 const SignInPage = () => {
   const location = useLocation();
@@ -31,13 +32,10 @@ const SignInPage = () => {
   // Redirect authenticated users to their dashboard
   React.useEffect(() => {
     if (isAuthenticated && user) {
-      // Check if there's a callback redirect for an external app (like Researcher App)
-      const queryParams = new URLSearchParams(location.search);
-      const callback = queryParams.get('callback');
-      const token = tokenManager.getAccessToken();
-
-      if (callback && token && user.role !== 'admin') {
-        window.location.href = `${callback}?token=${token}`;
+      // Return to the page that asked for the sign-in. Only pages on this site are accepted.
+      const callbackPath = getSignInCallbackPath(location.search);
+      if (callbackPath && user.role !== 'admin') {
+        window.location.href = callbackPath;
         return;
       }
 
@@ -92,11 +90,10 @@ const SignInPage = () => {
       login(user, response.tokens.accessToken, response.tokens.refreshToken);
       toast.success('Successfully signed in!');
       
-      // Handle external app callback after successful login
-      const queryParams = new URLSearchParams(location.search);
-      const callback = queryParams.get('callback');
-      if (callback && response.user.role !== 'admin') {
-        window.location.href = `${callback}?token=${response.tokens.accessToken}`;
+      // Return to the page that asked for the sign-in. Only pages on this site are accepted.
+      const callbackPath = getSignInCallbackPath(location.search);
+      if (callbackPath && user.role !== 'admin') {
+        window.location.href = callbackPath;
         return;
       }
 
@@ -445,6 +442,10 @@ const ResetPasswordPage = () => {
       toast.error('Passwords do not match');
       return;
     }
+    if (!isStrongPassword(password)) {
+      toast.error(PASSWORD_RULES);
+      return;
+    }
 
     try {
       setIsLoading(true);
@@ -506,6 +507,7 @@ const ResetPasswordPage = () => {
                 {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
             </div>
+            <p className="mt-1 text-xs text-gray-500">{PASSWORD_RULES}</p>
           </div>
           <div>
             <Label htmlFor="confirm-password">Confirm Password</Label>
