@@ -4,6 +4,7 @@ import { API_BASE_URL } from './env';
 import { tokenManager } from '../utils/tokenManager';
 import { getSafeUserMessage } from '../utils/apiError';
 import { logAdminRequestFailure } from '../utils/adminDiagnostics';
+import { logServiceRequestFailure } from '../utils/serviceDiagnostics';
 
 // Create axios instance
 export const apiClient = axios.create({
@@ -91,6 +92,7 @@ apiClient.interceptors.response.use(
     }
 
     logAdminRequestFailure(error, originalRequest?._retry ? { refreshAttempted: true, refreshSucceeded: true } : undefined);
+    logServiceRequestFailure(error);
     return Promise.reject(error);
   }
 );
