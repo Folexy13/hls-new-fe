@@ -18,6 +18,7 @@ import {
   Upload,
 } from "lucide-react";
 import { apiClient } from "@/config/axios";
+import { EXPIRY_ERROR, isInvalidNewExpiry } from "@/utils/expiry";
 import { getApiErrorMessage } from "@/utils/apiError";
 import { SupplementImageSuggestions } from "@/components/supplements/SupplementImageSuggestions";
 
@@ -53,6 +54,7 @@ const AddProductPage: React.FC = () => {
     const nextErrors: Record<string, string> = {};
     if (!formData.brandName.trim()) nextErrors.brandName = "Brand name is required";
     if (!formData.expiryDate) nextErrors.expiryDate = "Expiry date is required";
+    else if (isInvalidNewExpiry(formData.expiryDate)) nextErrors.expiryDate = EXPIRY_ERROR;
     if (!formData.price.trim() || Number(formData.price) <= 0) nextErrors.price = "Enter a valid price";
     if (formData.stock.trim() && Number(formData.stock) < 0) nextErrors.stock = "Enter a valid stock quantity";
     if (!formData.manufacturer.trim()) nextErrors.manufacturer = "Manufacturer is required";

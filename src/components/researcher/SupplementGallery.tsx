@@ -38,6 +38,7 @@ import {
   ClassFilterPopover,
   type AppliedClassFilters,
 } from "@/components/researcher/ClassFilterPopover";
+import { EXPIRY_ERROR, isInvalidNewExpiry } from "@/utils/expiry";
 import { researcherService } from "@/services/researcherService";
 import { canViewWholesaleDetails } from "@/utils/authClaims";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
@@ -390,6 +391,12 @@ export function SupplementGallery({ openAddRequest = 0 }: { openAddRequest?: num
         description: "Enter name, description, a valid price, and a valid stock quantity.",
         variant: "destructive",
       });
+      return;
+    }
+
+    const savedExpiry = gallerySupplements.find((item) => item.id === editingId)?.expiryDate;
+    if (isInvalidNewExpiry(newExpiryDate, savedExpiry)) {
+      toast({ title: "Check the expiry date", description: `${EXPIRY_ERROR}.`, variant: "destructive" });
       return;
     }
 

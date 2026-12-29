@@ -90,7 +90,8 @@ export function UserProfile({ onUserVerified, benfekData }: UserProfileProps) {
             packsData.forEach((p: any) => {
               mappedPacks[p.packId] = (p.items || []).map((i: any) => ({
                 ...i.supplement,
-                id: String(i.supplement.id)
+                id: String(i.supplement.id),
+                qty: Number(i.quantity) || 1,
               }));
               mappedRationales[p.packId] = String(p.rationale || "");
             });
@@ -162,7 +163,7 @@ export function UserProfile({ onUserVerified, benfekData }: UserProfileProps) {
                     id="benefek-code"
                     value={benefekCode}
                     onChange={(e) => setBenefekCode(e.target.value)}
-                    placeholder="Enter code (hint: 12345)"
+                    placeholder="Enter Benfek code"
                     disabled={isVerifying}
                   />
                   <Button

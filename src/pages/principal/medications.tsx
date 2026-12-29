@@ -24,6 +24,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { apiClient } from '@/config/axios';
+import { EXPIRY_ERROR, isInvalidNewExpiry } from '@/utils/expiry';
+import { getApiErrorMessage } from '@/utils/apiError';
 import { toast } from 'sonner';
 import { CLOUDINARY_CLOUD_NAME, CLOUDINARY_UPLOAD_PRESET } from '@/config/env';
 import { SupplementImageSuggestions } from '@/components/supplements/SupplementImageSuggestions';
@@ -94,8 +96,23 @@ const AccordionSkeleton: React.FC = () => (
   </div>
 );
 
+/** Reads a typed price such as "₦1,500.00". Returns null when it is not a price above zero. */
+const parsePrice = (value: string | number | undefined): number | null => {
+  const text = String(value ?? '').replace(/[₦,\s]/g, '');
+  const price = /^\d+(\.\d+)?$/.test(text) ? Number(text) : 0;
+  return price > 0 ? price : null;
+};
+
+/** Reads a typed stock count. Returns null unless it is a whole number, zero or more. */
+const parseStock = (value: string | number | undefined): number | null => {
+  const text = String(value ?? '').trim();
+  return /^\d+$/.test(text) ? Number(text) : null;
+};
+
+// Shown in the list for a medication without a photo; it must never be saved as its photo
+const LIST_PLACEHOLDER_IMAGE = 'https://via.placeholder.com/100/4299E1/FFFFFF?text=Med';
+
 const MedicationsPage: React.FC = () => {
-  const EMPTY_MEDICATION_IMAGE = 'https://via.placeholder.com/100/4299E1/FFFFFF?text=New+Med';
   const formatDateForInput = (value?: string | null) => {
     if (!value) return '';
 
@@ -127,7 +144,7 @@ const MedicationsPage: React.FC = () => {
     status: 'In Stock',
     expiryDate: '',
     description: '',
-    image: EMPTY_MEDICATION_IMAGE,
+    image: '',
   });
   const [isLoading, setIsLoading] = useState(true);
   const [medications, setMedications] = useState<Medication[]>([]);
@@ -174,7 +191,7 @@ const MedicationsPage: React.FC = () => {
           status: (item.stock as number) > 10 ? 'In Stock' : (item.stock as number) > 0 ? 'Low Stock' : 'Out of Stock',
           dateAdded: item.createdAt ? new Date(item.createdAt as string).toLocaleDateString() : 'N/A',
           expiryDate: formatDateForInput(item.expiryDate as string | undefined),
-          image: (item.imageUrl as string) || (item.image as string) || 'https://via.placeholder.com/100/4299E1/FFFFFF?text=Med',
+          image: (item.imageUrl as string) || (item.image as string) || LIST_PLACEHOLDER_IMAGE,
           description: item.description as string,
         }));
         setMedications(mappedMedications);
@@ -356,12 +373,33 @@ const MedicationsPage: React.FC = () => {
   // Handle form submission
   const handleSubmit = async () => {
     // Basic validation
-    if (!newMedication.name || !newMedication.price || newMedication.stock === undefined || !newMedication.description) {
+    const name = newMedication.name?.trim();
+    const description = newMedication.description?.trim();
+    if (!name || !newMedication.price || String(newMedication.stock ?? '').trim() === '' || !description) {
       toast.error('Please fill in all required fields');
       return;
     }
 
-    if (!selectedFile && !newMedication.image) {
+    const priceValue = parsePrice(newMedication.price);
+    if (priceValue === null) {
+      toast.error('Enter a valid price greater than zero');
+      return;
+    }
+
+    const stockValue = parseStock(newMedication.stock);
+    if (stockValue === null) {
+      toast.error('Stock must be a whole number, zero or more');
+      return;
+    }
+
+    const savedExpiry = medications.find((medication) => medication.id === editingMedicationId)?.expiryDate;
+    if (isInvalidNewExpiry(newMedication.expiryDate, savedExpiry)) {
+      toast.error(EXPIRY_ERROR);
+      return;
+    }
+
+    // An older medication without a photo can still be edited
+    if (editingMedicationId === null && !selectedFile && !newMedication.image) {
       toast.error('Please upload an image for the medication');
       return;
     }
@@ -383,10 +421,6 @@ const MedicationsPage: React.FC = () => {
         }
       }
 
-      // Parse price - remove currency symbol and convert to number
-      const priceValue = typeof newMedication.price === 'string' 
-        ? parseFloat(newMedication.price.replace(/[^\d.]/g, '')) || 0
-        : newMedication.price || 0;
       const resolvedCategory = newMedication.isSupplement
         ? 'Supplement'
         : (newMedication.category || 'Medication');
@@ -394,11 +428,11 @@ const MedicationsPage: React.FC = () => {
       if (editingMedicationId !== null) {
         // Update existing supplement
         const response = await apiClient.put(`/api/v2/supplements/${editingMedicationId}`, {
-          name: newMedication.name,
-          description: newMedication.description || '',
+          name,
+          description,
           price: priceValue,
-          stock: Number(newMedication.stock) || 0,
-          imageUrl: imageUrl,
+          stock: stockValue,
+          imageUrl: imageUrl || undefined,
           category: resolvedCategory,
           manufacturer: newMedication.manufacturer || '',
           strength: newMedication.strength || '',
@@ -432,10 +466,10 @@ const MedicationsPage: React.FC = () => {
       } else {
         // Create new supplement
         const response = await apiClient.post('/api/v2/supplements', {
-          name: newMedication.name || 'New Medication',
-          description: newMedication.description || 'No description provided',
+          name,
+          description,
           price: priceValue,
-          stock: Number(newMedication.stock) || 0,
+          stock: stockValue,
           imageUrl: imageUrl,
           sourceImageSupplementId: sourceImageSupplementId || undefined,
           category: resolvedCategory,
@@ -458,7 +492,7 @@ const MedicationsPage: React.FC = () => {
              status: created.stock > 10 ? 'In Stock' : created.stock > 0 ? 'Low Stock' : 'Out of Stock',
              dateAdded: new Date(created.createdAt).toLocaleDateString(),
              expiryDate: formatDateForInput(created.expiryDate || newMedication.expiryDate || ''),
-             image: created.imageUrl || created.image || 'https://via.placeholder.com/100/4299E1/FFFFFF?text=Med',
+             image: created.imageUrl || created.image || LIST_PLACEHOLDER_IMAGE,
              description: created.description,
            };
           setMedications(prev => [medicationToAdd, ...prev]);
@@ -477,7 +511,7 @@ const MedicationsPage: React.FC = () => {
       setIsDirty(false);
     } catch (error) {
 
-      toast.error('Failed to save medication. Please try again.');
+      toast.error(getApiErrorMessage(error, 'Failed to save medication. Please try again.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -490,6 +524,7 @@ const MedicationsPage: React.FC = () => {
     setIsDirty(false);
   };
   const editMedication = (medication: Medication) => {
+    const photo = medication.image.includes('via.placeholder.com') ? '' : medication.image;
     setSelectedMedication(null);
     setEditingMedicationId(medication.id);
     setNewMedication({
@@ -503,9 +538,9 @@ const MedicationsPage: React.FC = () => {
       status: medication.status,
       expiryDate: medication.expiryDate || '',
       description: medication.description || '',
-      image: medication.image,
+      image: photo,
     });
-    setPreviewImage(medication.image);
+    setPreviewImage(photo || null);
     setIsModalOpen(true);
     setIsDirty(false);
   };
