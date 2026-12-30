@@ -81,6 +81,16 @@ export function UserProfile({ onUserVerified, benfekData }: UserProfileProps) {
         sessionStorage.setItem("researcherVerifiedBenfek", JSON.stringify(data.benfek));
         window.dispatchEvent(new Event("researcher-benfek-verified"));
 
+        // Say so as the tabs unlock. After the packs load, it could replace a newer message.
+        toast({
+          title: "Code verified",
+          description: "User details retrieved successfully.",
+        });
+
+        if (onUserVerified) {
+          onUserVerified(true, data.benfek); // Pass the full benfek object
+        }
+
         // Fetch existing packs for this user from the backend to ensure local state is synced on load/refresh.
         try {
           const packsData = await researcherService.getBenfekPacks(data.benfek.code);
@@ -108,15 +118,6 @@ export function UserProfile({ onUserVerified, benfekData }: UserProfileProps) {
           }
         } catch (e) {
 
-        }
-
-        toast({
-          title: "Code verified",
-          description: "User details retrieved successfully.",
-        });
-
-        if (onUserVerified) {
-          onUserVerified(true, data.benfek); // Pass the full benfek object
         }
       } else {
         toast({
