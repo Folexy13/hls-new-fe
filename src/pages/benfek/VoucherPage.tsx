@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Bell, BellOff, Building2, ChevronRight, History, Lock, Pill, RefreshCw, ShieldCheck } from 'lucide-react';
 import { useStore } from '@/store/useStore';
 import { VoucherPlatformIcon, VoucherTaskSheet } from '@/components/benfek/VoucherTaskSheet';
@@ -64,6 +64,7 @@ const VoucherPage: React.FC = () => {
   // Pharmacy & Spend state
   const [pharmacies, setPharmacies] = useState<PharmacyDirectoryItem[]>([]);
   const [pharmacyQuery, setPharmacyQuery] = useState('');
+  const latestPharmacySearch = useRef(0);
   const [inviteForm, setInviteForm] = useState({ pharmacyName: '', pharmacyPhone: '', pharmacyEmail: '' });
   const [medications, setMedications] = useState<RedeemableMedication[]>([]);
   const [redemptions, setRedemptions] = useState<VoucherRedemptionItem[]>([]);
@@ -113,6 +114,7 @@ const VoucherPage: React.FC = () => {
 
   const loadSpendData = useCallback(async () => {
     if (!userId) return;
+    const search = ++latestPharmacySearch.current;
     const [medRes, redRes, pharmRes] = await Promise.allSettled([
       voucherService.medications(),
       voucherService.redemptions({ page: 1, limit: 20 }),
@@ -124,7 +126,8 @@ const VoucherPage: React.FC = () => {
     if (redRes.status === 'fulfilled' && Array.isArray(redRes.value?.items)) {
       setRedemptions(redRes.value.items);
     }
-    if (pharmRes.status === 'fulfilled' && Array.isArray(pharmRes.value)) {
+    // A slow reply to an earlier search must not replace the result of a newer one
+    if (search === latestPharmacySearch.current && pharmRes.status === 'fulfilled' && Array.isArray(pharmRes.value)) {
       setPharmacies(pharmRes.value);
     }
   }, [pharmacyQuery, userId]);
